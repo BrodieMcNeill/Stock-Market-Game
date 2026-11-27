@@ -1,0 +1,3329 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ApexPaper Pro — Institutional Paper Trading Terminal</title>
+
+  <!-- Google Fonts: Inter for UI & JetBrains Mono for Tabular Numerals -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            obsidian: '#070b14',
+            surface: '#0f1623',
+            surfaceHover: '#151f30',
+            gain: '#10b981',
+            loss: '#f43f5e',
+            accent: '#38bdf8',
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Chart.js & Lucide Icons via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    /* Institutional Obsidian Fintech Palette & Tabular Numerals */
+    :root {
+      --bg-canvas: #070b14;
+      --bg-card: #0f1623;
+      --border-hairline: rgba(148, 163, 184, 0.12);
+      --color-gain: #10b981;
+      --color-loss: #f43f5e;
+      --color-accent: #38bdf8;
+    }
+
+    body {
+      background-color: var(--bg-canvas);
+      color: #f1f5f9;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+
+    .card-panel {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+    }
+
+    .hairline-border {
+      border-color: var(--border-hairline);
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Custom Slim Scrollbars */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #070b14;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.2);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.35);
+    }
+
+    /* Hide scrollbar utility for horizontal ticker tape */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* High-contrast tick flash animations (works cleanly at 1x through 60x) */
+    @keyframes tickFlashGain {
+      0% { background-color: rgba(16, 185, 129, 0.28); color: #34d399; }
+      100% { background-color: transparent; }
+    }
+    @keyframes tickFlashLoss {
+      0% { background-color: rgba(244, 63, 94, 0.28); color: #fb7185; }
+      100% { background-color: transparent; }
+    }
+    .flash-up {
+      animation: tickFlashGain 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .flash-down {
+      animation: tickFlashLoss 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* Remove native number input spinners */
+    input[type='number']::-webkit-inner-spin-button,
+    input[type='number']::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type='number'] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-sky-500/20 selection:text-sky-300">
+
+  <!-- ===================================================================== -->
+  <!-- 1. TOP COMMAND BAR                                                    -->
+  <!-- ===================================================================== -->
+  <header class="sticky top-0 z-40 bg-[#070b14]/95 backdrop-blur-md border-b hairline-border">
+    <div class="max-w-[1520px] mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      
+      <!-- Brand Identity -->
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500/20 to-sky-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shadow-inner">
+          <i data-lucide="candlestick-chart" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <span class="font-bold text-base tracking-tight text-white">ApexPaper</span>
+            <span class="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-400 border border-sky-500/30">PRO</span>
+          </div>
+          <p class="text-[11px] text-slate-400 hidden xl:block">Dual-Engine Execution Terminal</p>
+        </div>
+      </div>
+
+      <!-- Global Ticker Search Autocomplete -->
+      <div class="relative flex-1 min-w-[200px] max-w-sm order-3 xl:order-2 w-full xl:w-auto">
+        <div class="relative flex items-center">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none"></i>
+          <input
+            id="ticker-search-input"
+            type="text"
+            autocomplete="off"
+            placeholder="Search symbol or company (NVDA, AAPL...)"
+            class="w-full bg-[#0f1623] text-xs sm:text-sm text-slate-100 placeholder-slate-500 pl-9 pr-8 py-2 rounded-xl border hairline-border focus:outline-none focus:border-sky-400/60 focus:ring-1 focus:ring-sky-400/30 transition"
+          />
+          <button
+            id="clear-search-btn"
+            type="button"
+            title="Clear search"
+            class="hidden absolute right-2 text-slate-400 hover:text-slate-200 p-1 rounded-lg cursor-pointer"
+          >
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+
+        <!-- Search Autocomplete Dropdown -->
+        <div
+          id="search-dropdown"
+          class="hidden absolute left-0 right-0 mt-1.5 bg-[#0f1623] border hairline-border rounded-xl shadow-2xl overflow-hidden z-50 max-h-80 overflow-y-auto"
+        ></div>
+      </div>
+
+      <!-- Dual Market Engine Controls (Mode Toggle + Speed Bar + Sim Clock) -->
+      <div class="flex items-center gap-2 flex-wrap order-2 xl:order-3">
+        
+        <!-- Live API vs Simulated Market Segmented Switch -->
+        <div class="flex items-center bg-[#0f1623] p-0.5 rounded-xl border hairline-border" role="group" aria-label="Market Data Mode">
+          <button
+            id="mode-live-btn"
+            type="button"
+            class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 text-slate-400 hover:text-slate-200 cursor-pointer"
+          >
+            <i data-lucide="radio" class="w-3.5 h-3.5"></i>
+            <span>Live API</span>
+          </button>
+          <button
+            id="mode-sim-btn"
+            type="button"
+            class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 bg-sky-500/15 text-sky-300 border border-sky-500/30 cursor-pointer"
+          >
+            <i data-lucide="cpu" class="w-3.5 h-3.5"></i>
+            <span>Simulated</span>
+          </button>
+        </div>
+
+        <!-- Simulation Speed Bar (Pause, 1x, 5x, 15x, 60x) -->
+        <div class="flex items-center bg-[#0f1623] p-0.5 rounded-xl border hairline-border" role="group" aria-label="Simulation Speed">
+          <button type="button" data-speed="0" title="Pause Simulation" class="speed-btn px-2 py-1.5 rounded-lg text-[11px] font-mono font-semibold text-slate-400 hover:text-white transition cursor-pointer flex items-center gap-1">
+            <i data-lucide="pause" class="w-3 h-3"></i>
+            <span class="hidden sm:inline">Pause</span>
+          </button>
+          <button type="button" data-speed="1" class="speed-btn px-2 py-1.5 rounded-lg text-[11px] font-mono font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 transition cursor-pointer">1x</button>
+          <button type="button" data-speed="5" class="speed-btn px-2 py-1.5 rounded-lg text-[11px] font-mono font-semibold text-slate-400 hover:text-white transition cursor-pointer">5x</button>
+          <button type="button" data-speed="15" class="speed-btn px-2 py-1.5 rounded-lg text-[11px] font-mono font-semibold text-slate-400 hover:text-white transition cursor-pointer">15x</button>
+          <button type="button" data-speed="60" class="speed-btn px-2 py-1.5 rounded-lg text-[11px] font-mono font-semibold text-slate-400 hover:text-white transition cursor-pointer">60x</button>
+        </div>
+
+        <!-- Simulated Market Clock -->
+        <div id="sim-clock-badge" class="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#0f1623] border hairline-border text-[11px] font-mono tabular-nums text-slate-300">
+          <i data-lucide="clock" class="w-3.5 h-3.5 text-sky-400"></i>
+          <span id="sim-clock-text">SIM MARKET • 09:30:00 EST</span>
+        </div>
+
+        <!-- Status Pill -->
+        <div
+          id="api-status-badge"
+          title="Active Market Data Feed Status"
+          class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#0f1623] border hairline-border text-[11px] font-mono font-semibold"
+        >
+          <span id="api-status-dot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="api-status-text" class="text-emerald-400">SIMULATED 1x</span>
+        </div>
+
+        <!-- Reset & API Key Settings -->
+        <div class="flex items-center gap-1.5">
+          <button
+            id="open-reset-modal-btn"
+            type="button"
+            title="Reset Virtual Account to $100,000.00"
+            class="p-2 rounded-xl bg-[#0f1623] hover:bg-rose-500/10 border hairline-border hover:border-rose-500/40 text-slate-400 hover:text-rose-400 transition cursor-pointer"
+          >
+            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+          </button>
+          <button
+            id="open-settings-modal-btn"
+            type="button"
+            title="Alpha Vantage API Key Settings"
+            class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#0f1623] hover:bg-[#151f30] border hairline-border hover:border-slate-600 text-xs font-medium text-slate-200 transition cursor-pointer"
+          >
+            <i data-lucide="key-round" class="w-3.5 h-3.5 text-sky-400"></i>
+            <span class="hidden sm:inline">API Key</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- 2. LIVE TICKER TAPE STRIP                                             -->
+  <!-- ===================================================================== -->
+  <div class="bg-[#0a101d] border-b hairline-border">
+    <div class="max-w-[1520px] mx-auto px-3 sm:px-6 py-1.5 flex items-center gap-2 overflow-x-auto no-scrollbar" id="ticker-tape-container">
+      <!-- Populated & updated in-place via JS -->
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN DASHBOARD WORKSPACE                                              -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 max-w-[1520px] w-full mx-auto px-3 sm:px-6 py-5 space-y-5">
+
+    <!-- 3. PORTFOLIO KPI STRIP (4 CARDS) -->
+    <section aria-label="Portfolio Metrics" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+      
+      <!-- KPI 1: Net Account Value -->
+      <div class="card-panel rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-400 mb-1.5">
+          <span>Net Account Value</span>
+          <span class="p-1.5 rounded-lg bg-sky-500/10 text-sky-400"><i data-lucide="landmark" class="w-3.5 h-3.5"></i></span>
+        </div>
+        <div class="flex items-baseline justify-between gap-2 flex-wrap">
+          <span id="kpi-net-value" class="text-2xl font-bold font-mono tabular-nums text-white">$100,000.00</span>
+          <span id="kpi-equity-share-pill" class="text-[11px] font-mono tabular-nums text-slate-400">0.0% Invested</span>
+        </div>
+        <div class="mt-2.5 pt-2 border-t hairline-border flex items-center justify-between text-[11px] font-mono tabular-nums text-slate-400">
+          <span>Cash: <strong id="kpi-sub-cash" class="text-slate-200 font-medium">$100,000.00</strong></span>
+          <span>Equity: <strong id="kpi-sub-equity" class="text-slate-200 font-medium">$0.00</strong></span>
+        </div>
+      </div>
+
+      <!-- KPI 2: Available Buying Power -->
+      <div class="card-panel rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-400 mb-1.5">
+          <span>Available Buying Power</span>
+          <span class="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400"><i data-lucide="wallet" class="w-3.5 h-3.5"></i></span>
+        </div>
+        <div class="flex items-baseline justify-between gap-2 flex-wrap">
+          <span id="kpi-buying-power" class="text-2xl font-bold font-mono tabular-nums text-white">$100,000.00</span>
+          <span id="kpi-open-orders-badge" class="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-md bg-slate-800 text-slate-300">0 Open Orders</span>
+        </div>
+        <div class="mt-2.5 pt-2 border-t hairline-border flex items-center justify-between text-[11px] font-mono tabular-nums text-slate-400">
+          <span>Reserved in Limits:</span>
+          <span id="kpi-reserved-cash" class="text-slate-200 font-medium">$0.00</span>
+        </div>
+      </div>
+
+      <!-- KPI 3: Total Return vs $100k Start -->
+      <div class="card-panel rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-400 mb-1.5">
+          <span>Total Return (vs $100k)</span>
+          <span class="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400"><i data-lucide="trending-up" class="w-3.5 h-3.5"></i></span>
+        </div>
+        <div class="flex items-baseline justify-between gap-2 flex-wrap">
+          <span id="kpi-total-return-dollar" class="text-2xl font-bold font-mono tabular-nums text-slate-100">$0.00</span>
+          <span id="kpi-total-return-pct" class="text-xs font-mono tabular-nums font-semibold px-2 py-0.5 rounded-lg bg-slate-800 text-slate-300">0.00%</span>
+        </div>
+        <div class="mt-2.5 pt-2 border-t hairline-border flex items-center justify-between text-[11px] font-mono tabular-nums text-slate-400">
+          <span>Day Change:</span>
+          <span id="kpi-day-change" class="text-slate-200 font-medium">$0.00 (0.00%)</span>
+        </div>
+      </div>
+
+      <!-- KPI 4: Unrealized / Realized P&L Breakdown -->
+      <div class="card-panel rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-400 mb-1.5">
+          <span>Unrealized / Realized P&amp;L</span>
+          <span class="p-1.5 rounded-lg bg-sky-500/10 text-sky-400"><i data-lucide="pie-chart" class="w-3.5 h-3.5"></i></span>
+        </div>
+        <div class="flex items-baseline justify-between gap-2 flex-wrap">
+          <span id="kpi-unrealized-dollar" class="text-2xl font-bold font-mono tabular-nums text-slate-100">$0.00</span>
+          <span id="kpi-unrealized-pct" class="text-xs font-mono tabular-nums font-semibold px-2 py-0.5 rounded-lg bg-slate-800 text-slate-300">0.00%</span>
+        </div>
+        <div class="mt-2.5 pt-2 border-t hairline-border flex items-center justify-between text-[11px] font-mono tabular-nums text-slate-400">
+          <span>Realized P&amp;L:</span>
+          <span id="kpi-realized-dollar" class="text-slate-200 font-medium">$0.00</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. MAIN WORKSPACE (12-COL RESPONSIVE GRID) -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      
+      <!-- LEFT / CENTER COLUMN (8 Cols): Interactive Chart + Day Range + Watchlist -->
+      <div class="lg:col-span-8 space-y-5">
+        
+        <!-- Price Chart & Market Stats Card -->
+        <div class="card-panel rounded-2xl p-4 sm:p-6">
+          
+          <!-- Stock Header & Timeframe Selector -->
+          <div class="flex flex-col md:flex-row md:items-start justify-between gap-4 pb-4 border-b hairline-border">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h1 id="chart-symbol" class="text-2xl font-bold tracking-tight text-white">AAPL</h1>
+                <span id="chart-company-name" class="text-sm text-slate-400 font-medium">Apple Inc.</span>
+                <span id="chart-beta-badge" class="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-md bg-slate-800/90 text-slate-300 border hairline-border">β 1.15</span>
+                
+                <!-- Watchlist Star Toggle -->
+                <button
+                  id="toggle-watchlist-btn"
+                  type="button"
+                  title="Add or remove from Watchlist"
+                  class="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#070b14] hover:bg-[#151f30] border hairline-border text-xs font-medium text-amber-400 transition cursor-pointer"
+                >
+                  <i data-lucide="star" id="watchlist-star-icon" class="w-3.5 h-3.5 fill-amber-400"></i>
+                  <span id="watchlist-btn-text" class="hidden sm:inline text-slate-300">Watching</span>
+                </button>
+
+                <!-- Force Sync Button -->
+                <button
+                  id="force-sync-btn"
+                  type="button"
+                  title="Sync fresh data from Alpha Vantage"
+                  class="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#070b14] hover:bg-[#151f30] border hairline-border text-xs font-medium text-slate-300 transition cursor-pointer"
+                >
+                  <i data-lucide="refresh-cw" id="sync-spin-icon" class="w-3.5 h-3.5 text-sky-400"></i>
+                  <span class="hidden sm:inline">Sync</span>
+                </button>
+              </div>
+
+              <!-- Live Price & Delta -->
+              <div class="flex items-baseline gap-3 mt-2.5 flex-wrap">
+                <span id="chart-current-price" class="text-3xl sm:text-4xl font-bold font-mono tabular-nums text-white px-1.5 py-0.5 rounded-lg transition-colors">$229.85</span>
+                <span id="chart-price-change" class="text-sm font-mono tabular-nums font-semibold text-emerald-400">+$2.45 (+1.08%)</span>
+                <span id="chart-feed-caption" class="text-[11px] font-mono text-slate-500">• GBM Real-Time Stream</span>
+              </div>
+            </div>
+
+            <!-- Timeframe Pills (LIVE, 1D, 1W, 1M, 3M) -->
+            <div class="flex items-center bg-[#070b14] p-1 rounded-xl border hairline-border self-start">
+              <button type="button" data-tf="LIVE" class="tf-btn px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold transition bg-sky-500/20 text-sky-300 border border-sky-500/30 cursor-pointer flex items-center gap-1">
+                <span class="w-1.5 h-1.5 rounded-full bg-sky-400 animate-ping"></span>
+                <span>LIVE</span>
+              </button>
+              <button type="button" data-tf="1D" class="tf-btn px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold transition text-slate-400 hover:text-white cursor-pointer">1D</button>
+              <button type="button" data-tf="1W" class="tf-btn px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold transition text-slate-400 hover:text-white cursor-pointer">1W</button>
+              <button type="button" data-tf="1M" class="tf-btn px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold transition text-slate-400 hover:text-white cursor-pointer">1M</button>
+              <button type="button" data-tf="3M" class="tf-btn px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold transition text-slate-400 hover:text-white cursor-pointer">3M</button>
+            </div>
+          </div>
+
+          <!-- Chart.js Canvas -->
+          <div class="relative w-full h-[270px] sm:h-[320px] my-4">
+            <canvas id="price-chart-canvas"></canvas>
+            <div id="chart-loading-overlay" class="hidden absolute inset-0 bg-[#0f1623]/80 backdrop-blur-[1px] flex items-center justify-center rounded-xl">
+              <div class="flex items-center gap-2.5 text-xs font-mono text-slate-200 bg-[#070b14] px-4 py-2.5 rounded-xl border hairline-border">
+                <i data-lucide="loader-2" class="w-4 h-4 animate-spin text-sky-400"></i>
+                <span>Fetching market series...</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Day Range Visual Progress Bar + OHLCV Stats -->
+          <div class="pt-4 border-t hairline-border space-y-3.5">
+            
+            <!-- Day Range Slider Bar -->
+            <div class="bg-[#070b14]/80 rounded-xl p-3 border hairline-border">
+              <div class="flex items-center justify-between text-[11px] font-mono tabular-nums mb-1.5">
+                <span class="text-slate-400">Day Low: <strong id="range-low-label" class="text-slate-200">$227.10</strong></span>
+                <span class="text-slate-400 font-sans font-medium">Intraday Range</span>
+                <span class="text-slate-400">Day High: <strong id="range-high-label" class="text-slate-200">$230.90</strong></span>
+              </div>
+              <div class="relative w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                <div id="day-range-fill" class="h-full bg-gradient-to-r from-rose-500 via-sky-400 to-emerald-400 rounded-full transition-all duration-300" style="width: 72%;"></div>
+              </div>
+            </div>
+
+            <!-- 4 Key Market Metrics -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div class="bg-[#070b14]/70 rounded-xl p-2.5 border hairline-border">
+                <span class="block text-[11px] text-slate-400">Open</span>
+                <span id="stat-open" class="font-mono tabular-nums text-sm font-semibold text-slate-100">$227.50</span>
+              </div>
+              <div class="bg-[#070b14]/70 rounded-xl p-2.5 border hairline-border">
+                <span class="block text-[11px] text-slate-400">Prev Close</span>
+                <span id="stat-prev-close" class="font-mono tabular-nums text-sm font-semibold text-slate-100">$227.40</span>
+              </div>
+              <div class="bg-[#070b14]/70 rounded-xl p-2.5 border hairline-border">
+                <span class="block text-[11px] text-slate-400">Volume</span>
+                <span id="stat-volume" class="font-mono tabular-nums text-sm font-semibold text-slate-100">48.21M</span>
+              </div>
+              <div class="bg-[#070b14]/70 rounded-xl p-2.5 border hairline-border">
+                <span class="block text-[11px] text-slate-400">Volatility (Ann.)</span>
+                <span id="stat-volatility" class="font-mono tabular-nums text-sm font-semibold text-sky-400">24.0%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Watchlist Matrix Card -->
+        <div class="card-panel rounded-2xl overflow-hidden">
+          <div class="px-4 sm:px-6 py-3.5 border-b hairline-border flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <i data-lucide="eye" class="w-4 h-4 text-sky-400"></i>
+              <h2 class="font-semibold text-sm text-white">Market Watchlist</h2>
+              <span id="watchlist-count-badge" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">8</span>
+            </div>
+            <span class="text-[11px] text-slate-400 hidden sm:inline">Select any ticker to inspect &amp; trade</span>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b hairline-border text-[11px] font-semibold uppercase tracking-wider text-slate-400 bg-[#070b14]/50">
+                  <th class="py-2.5 px-4 sm:px-6">Ticker</th>
+                  <th class="py-2.5 px-3 text-right hidden sm:table-cell">Beta</th>
+                  <th class="py-2.5 px-4 text-right">Last Price</th>
+                  <th class="py-2.5 px-4 text-right">Change</th>
+                  <th class="py-2.5 px-4 sm:px-6 text-right">Remove</th>
+                </tr>
+              </thead>
+              <tbody id="watchlist-tbody" class="divide-y divide-slate-800/70 text-sm">
+                <!-- Rendered & updated in-place via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN (4 Cols): Order Execution Ticket -->
+      <aside class="lg:col-span-4 card-panel rounded-2xl p-4 sm:p-6 lg:sticky lg:top-20">
+        
+        <!-- Ticket Header -->
+        <div class="flex items-center justify-between mb-4">
+          <div class="flex items-center gap-2">
+            <h2 class="font-bold text-base text-white">Order Ticket</h2>
+            <span id="ticket-symbol-badge" class="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-400 border border-sky-500/30">AAPL</span>
+          </div>
+          <span id="ticket-live-price" class="font-mono tabular-nums text-sm font-bold text-white">$229.85</span>
+        </div>
+
+        <!-- BUY / SELL Segmented Tabs -->
+        <div class="grid grid-cols-2 gap-1.5 bg-[#070b14] p-1 rounded-xl border hairline-border mb-4">
+          <button
+            id="tab-buy-btn"
+            type="button"
+            class="py-2 rounded-lg text-xs sm:text-sm font-bold transition bg-emerald-500 text-slate-950 shadow-sm cursor-pointer"
+          >
+            BUY
+          </button>
+          <button
+            id="tab-sell-btn"
+            type="button"
+            class="py-2 rounded-lg text-xs sm:text-sm font-bold transition text-slate-400 hover:text-white cursor-pointer"
+          >
+            SELL
+          </button>
+        </div>
+
+        <!-- Order Form -->
+        <form id="trade-order-form" class="space-y-4" novalidate>
+          
+          <!-- Order Type (Market vs Limit) & Unit (Shares vs USD) -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-medium text-slate-400 mb-1">Order Type</label>
+              <div class="grid grid-cols-2 bg-[#070b14] p-0.5 rounded-xl border hairline-border">
+                <button type="button" id="type-market-btn" class="py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-white transition cursor-pointer">Market</button>
+                <button type="button" id="type-limit-btn" class="py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer">Limit</button>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-medium text-slate-400 mb-1">Invest By</label>
+              <div class="grid grid-cols-2 bg-[#070b14] p-0.5 rounded-xl border hairline-border">
+                <button type="button" id="unit-shares-btn" class="py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-white transition cursor-pointer">Shares</button>
+                <button type="button" id="unit-dollars-btn" class="py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer">USD ($)</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Limit Price Input (Visible only when Limit order selected) -->
+          <div id="limit-price-group" class="hidden space-y-1.5 bg-[#070b14]/80 p-3 rounded-xl border hairline-border">
+            <div class="flex items-center justify-between text-xs">
+              <label for="limit-price-input" class="font-medium text-sky-300">Target Limit Price</label>
+              <div class="flex items-center gap-1">
+                <button type="button" data-limit-offset="-0.01" class="limit-offset-btn px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-slate-300 cursor-pointer">-1%</button>
+                <button type="button" data-limit-offset="0" class="limit-offset-btn px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-slate-300 cursor-pointer">MKT</button>
+                <button type="button" data-limit-offset="0.01" class="limit-offset-btn px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-mono text-slate-300 cursor-pointer">+1%</button>
+              </div>
+            </div>
+            <div class="relative">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 font-mono text-slate-400 text-sm">$</span>
+              <input
+                id="limit-price-input"
+                type="number"
+                step="0.01"
+                min="0.01"
+                placeholder="0.00"
+                class="w-full bg-[#0f1623] border hairline-border focus:border-sky-400 focus:ring-1 focus:ring-sky-400/30 rounded-xl py-2 pl-7 pr-3 font-mono tabular-nums text-sm text-white placeholder-slate-600 focus:outline-none"
+              />
+            </div>
+            <p id="limit-hint-text" class="text-[11px] text-slate-400">Fills automatically when price drops to or below target.</p>
+          </div>
+
+          <!-- Quantity / Dollar Amount Input -->
+          <div>
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <label for="order-amount-input" id="order-input-label" class="font-medium text-slate-300">Share Quantity</label>
+              <span id="ticket-available-label" class="font-mono tabular-nums text-slate-400">Avail: $100,000.00</span>
+            </div>
+            <div class="relative">
+              <span id="order-input-prefix" class="hidden absolute left-3.5 top-1/2 -translate-y-1/2 font-mono text-slate-400 text-sm">$</span>
+              <input
+                id="order-amount-input"
+                type="number"
+                step="any"
+                min="0"
+                placeholder="0"
+                class="w-full bg-[#070b14] border hairline-border focus:border-sky-400 focus:ring-1 focus:ring-sky-400/30 rounded-xl py-2.5 px-3.5 font-mono tabular-nums text-base text-white placeholder-slate-600 focus:outline-none transition"
+              />
+            </div>
+
+            <!-- Quick Percentage Allocation Pills -->
+            <div class="grid grid-cols-4 gap-1.5 mt-2">
+              <button type="button" data-pct="0.25" class="quick-pct-btn py-1.5 rounded-lg bg-[#070b14] hover:bg-slate-800 border hairline-border text-[11px] font-mono font-semibold text-slate-300 transition cursor-pointer">25%</button>
+              <button type="button" data-pct="0.50" class="quick-pct-btn py-1.5 rounded-lg bg-[#070b14] hover:bg-slate-800 border hairline-border text-[11px] font-mono font-semibold text-slate-300 transition cursor-pointer">50%</button>
+              <button type="button" data-pct="0.75" class="quick-pct-btn py-1.5 rounded-lg bg-[#070b14] hover:bg-slate-800 border hairline-border text-[11px] font-mono font-semibold text-slate-300 transition cursor-pointer">75%</button>
+              <button type="button" data-pct="1.00" class="quick-pct-btn py-1.5 rounded-lg bg-[#070b14] hover:bg-slate-800 border hairline-border text-[11px] font-mono font-semibold text-sky-400 transition cursor-pointer">MAX</button>
+            </div>
+          </div>
+
+          <!-- Order Summary Breakdown -->
+          <div class="bg-[#070b14] border hairline-border rounded-xl p-3.5 space-y-2 text-xs">
+            <div class="flex items-center justify-between text-slate-400">
+              <span id="summary-price-label">Execution Price</span>
+              <span id="summary-exec-price" class="font-mono tabular-nums text-slate-200">$229.85</span>
+            </div>
+            <div class="flex items-center justify-between text-slate-400">
+              <span>Estimated Shares</span>
+              <span id="summary-est-shares" class="font-mono tabular-nums text-slate-200">0.0000</span>
+            </div>
+            <div class="flex items-center justify-between text-slate-400">
+              <span>Commission</span>
+              <span class="font-mono text-emerald-400">$0.00</span>
+            </div>
+            <div class="pt-2 border-t hairline-border flex items-center justify-between text-sm font-bold">
+              <span class="text-slate-200">Estimated Total</span>
+              <span id="summary-est-total" class="font-mono tabular-nums text-white">$0.00</span>
+            </div>
+          </div>
+
+          <!-- Validation Alert -->
+          <div id="order-validation-msg" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-xl px-3 py-2 flex items-center gap-2">
+            <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+            <span id="order-validation-text">Insufficient buying power.</span>
+          </div>
+
+          <!-- Submit Button -->
+          <button
+            id="submit-order-btn"
+            type="submit"
+            class="w-full py-3 px-4 rounded-xl font-bold text-sm bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition shadow-lg shadow-emerald-500/15 cursor-pointer flex items-center justify-center gap-2"
+          >
+            <span id="submit-order-label">Buy AAPL (Market)</span>
+          </button>
+
+          <!-- Owned Position Footer -->
+          <div class="pt-3 border-t hairline-border flex items-center justify-between text-xs text-slate-400">
+            <span>Current Position:</span>
+            <span id="ticket-owned-summary" class="font-mono tabular-nums text-slate-200">0 shares ($0.00)</span>
+          </div>
+        </form>
+      </aside>
+    </section>
+
+    <!-- 5. BOTTOM PORTFOLIO & ANALYTICS DOCK (4 TABS) -->
+    <section class="card-panel rounded-2xl overflow-hidden">
+      
+      <!-- Dock Tabs & CSV Export -->
+      <div class="px-4 sm:px-6 py-3.5 border-b hairline-border flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button
+            id="dock-tab-positions"
+            type="button"
+            class="dock-tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 text-white transition cursor-pointer flex items-center gap-2"
+          >
+            <i data-lucide="layers" class="w-4 h-4 text-emerald-400"></i>
+            <span>Positions</span>
+            <span id="badge-positions-count" class="font-mono text-[11px] px-1.5 py-0.2 rounded bg-slate-700 text-slate-200">0</span>
+          </button>
+
+          <button
+            id="dock-tab-orders"
+            type="button"
+            class="dock-tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition cursor-pointer flex items-center gap-2"
+          >
+            <i data-lucide="clock" class="w-4 h-4 text-sky-400"></i>
+            <span>Open Orders</span>
+            <span id="badge-orders-count" class="font-mono text-[11px] px-1.5 py-0.2 rounded bg-slate-800 text-slate-400">0</span>
+          </button>
+
+          <button
+            id="dock-tab-history"
+            type="button"
+            class="dock-tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition cursor-pointer flex items-center gap-2"
+          >
+            <i data-lucide="history" class="w-4 h-4"></i>
+            <span>Trade History</span>
+            <span id="badge-history-count" class="font-mono text-[11px] px-1.5 py-0.2 rounded bg-slate-800 text-slate-400">0</span>
+          </button>
+
+          <button
+            id="dock-tab-equity"
+            type="button"
+            class="dock-tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition cursor-pointer flex items-center gap-2"
+          >
+            <i data-lucide="line-chart" class="w-4 h-4"></i>
+            <span>Equity Curve</span>
+          </button>
+        </div>
+
+        <button
+          id="export-csv-btn"
+          type="button"
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#070b14] hover:bg-slate-800 border hairline-border text-xs font-medium text-slate-300 transition cursor-pointer"
+        >
+          <i data-lucide="download" class="w-3.5 h-3.5 text-sky-400"></i>
+          <span>Export CSV</span>
+        </button>
+      </div>
+
+      <!-- TAB 1: POSITIONS -->
+      <div id="panel-positions" class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b hairline-border text-[11px] font-semibold uppercase tracking-wider text-slate-400 bg-[#070b14]/50">
+              <th class="py-3 px-4 sm:px-6">Symbol</th>
+              <th class="py-3 px-3 text-right">Shares</th>
+              <th class="py-3 px-3 text-right">Avg Cost</th>
+              <th class="py-3 px-3 text-right">Last Price</th>
+              <th class="py-3 px-3 text-right">Market Value</th>
+              <th class="py-3 px-3 text-right">Unrealized P&amp;L</th>
+              <th class="py-3 px-3 hidden md:table-cell">Weight</th>
+              <th class="py-3 px-4 sm:px-6 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="positions-tbody" class="divide-y divide-slate-800/70 text-sm"></tbody>
+        </table>
+      </div>
+
+      <!-- TAB 2: OPEN LIMIT ORDERS -->
+      <div id="panel-orders" class="hidden overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b hairline-border text-[11px] font-semibold uppercase tracking-wider text-slate-400 bg-[#070b14]/50">
+              <th class="py-3 px-4 sm:px-6">Created</th>
+              <th class="py-3 px-3">Side</th>
+              <th class="py-3 px-3">Symbol</th>
+              <th class="py-3 px-3 text-right">Shares</th>
+              <th class="py-3 px-3 text-right">Limit Price</th>
+              <th class="py-3 px-3 text-right">Last Price</th>
+              <th class="py-3 px-3 text-right">Distance</th>
+              <th class="py-3 px-4 sm:px-6 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody id="orders-tbody" class="divide-y divide-slate-800/70 text-sm"></tbody>
+        </table>
+      </div>
+
+      <!-- TAB 3: TRADE HISTORY LEDGER -->
+      <div id="panel-history" class="hidden overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b hairline-border text-[11px] font-semibold uppercase tracking-wider text-slate-400 bg-[#070b14]/50">
+              <th class="py-3 px-4 sm:px-6">Timestamp</th>
+              <th class="py-3 px-3">Side</th>
+              <th class="py-3 px-3">Type</th>
+              <th class="py-3 px-3">Symbol</th>
+              <th class="py-3 px-3 text-right">Shares</th>
+              <th class="py-3 px-3 text-right">Fill Price</th>
+              <th class="py-3 px-3 text-right">Total</th>
+              <th class="py-3 px-4 sm:px-6 text-right">Realized P&amp;L</th>
+            </tr>
+          </thead>
+          <tbody id="history-tbody" class="divide-y divide-slate-800/70 text-sm"></tbody>
+        </table>
+      </div>
+
+      <!-- TAB 4: EQUITY CURVE -->
+      <div id="panel-equity" class="hidden p-4 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h3 class="text-sm font-semibold text-white">Net Liquidation Value vs $100,000.00 Baseline</h3>
+            <p class="text-xs text-slate-400">Tracks live portfolio equity across trades and market ticks</p>
+          </div>
+          <div class="flex items-center gap-4 text-xs font-mono">
+            <span class="flex items-center gap-1.5 text-slate-300"><span class="w-3 h-0.5 bg-emerald-400 inline-block"></span> Portfolio</span>
+            <span class="flex items-center gap-1.5 text-slate-400"><span class="w-3 h-0.5 border-t border-dashed border-slate-500 inline-block"></span> $100k Baseline</span>
+          </div>
+        </div>
+        <div class="relative w-full h-[250px]">
+          <canvas id="portfolio-chart-canvas"></canvas>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- ONBOARDING / API KEY SETTINGS MODAL                                   -->
+  <!-- ===================================================================== -->
+  <div id="api-key-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="card-panel rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400 shrink-0">
+            <i data-lucide="key-round" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-lg font-bold text-white">Alpha Vantage API Key</h3>
+            <p class="text-xs text-slate-400">Live Market Data or Accelerated Simulation</p>
+          </div>
+        </div>
+        <button id="close-api-modal-btn" type="button" class="text-slate-400 hover:text-white p-1 rounded-lg cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <p class="text-xs text-slate-300 leading-relaxed">
+        Paste your free Alpha Vantage API key below to stream real-world stock quotes and charts (cached for 5 minutes in <code class="text-sky-400 font-mono">localStorage</code>), or jump right in using our accelerable GBM Simulated Market engine.
+      </p>
+
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <label for="api-key-input" class="text-xs font-semibold text-slate-300">API Key</label>
+          <a href="https://www.alphavantage.co/support/#api-key" target="_blank" rel="noopener noreferrer" class="text-[11px] text-sky-400 hover:underline">Get free key &rarr;</a>
+        </div>
+        <div class="flex gap-2">
+          <input
+            id="api-key-input"
+            type="text"
+            placeholder="e.g., 1KJK1QF7OGIPWTDW"
+            class="flex-1 bg-[#070b14] border hairline-border focus:border-sky-400 focus:ring-1 focus:ring-sky-400/30 rounded-xl px-3.5 py-2.5 font-mono text-sm text-white placeholder-slate-600 focus:outline-none"
+          />
+          <button
+            id="test-api-key-btn"
+            type="button"
+            class="px-3.5 py-2.5 rounded-xl bg-[#070b14] hover:bg-slate-800 border hairline-border text-xs font-semibold text-sky-400 transition cursor-pointer shrink-0"
+          >
+            Test Key
+          </button>
+        </div>
+        <div id="api-test-feedback" class="hidden text-xs font-mono px-3 py-2 rounded-xl border"></div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
+        <button
+          id="save-api-key-btn"
+          type="button"
+          class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs sm:text-sm transition cursor-pointer"
+        >
+          Save &amp; Use Live API
+        </button>
+        <button
+          id="use-demo-mode-btn"
+          type="button"
+          class="py-2.5 px-4 rounded-xl bg-[#070b14] hover:bg-slate-800 border hairline-border text-slate-200 font-semibold text-xs sm:text-sm transition cursor-pointer"
+        >
+          Continue in Simulated Mode
+        </button>
+      </div>
+
+      <div id="clear-key-wrapper" class="hidden pt-3 border-t hairline-border flex items-center justify-between">
+        <span class="text-xs text-slate-400">API key saved in browser storage</span>
+        <button id="clear-api-key-btn" type="button" class="text-xs text-rose-400 hover:text-rose-300 font-semibold cursor-pointer">
+          Clear Key
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- RESET ACCOUNT CONFIRMATION MODAL                                      -->
+  <!-- ===================================================================== -->
+  <div id="reset-confirm-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="card-panel rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center gap-3 text-rose-400">
+        <div class="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-white">Reset Paper Account?</h3>
+          <p class="text-xs text-slate-400">Restores starting $100,000.00 balance</p>
+        </div>
+      </div>
+
+      <p class="text-xs text-slate-300 leading-relaxed">
+        All open positions, pending limit orders, transaction history, and equity snapshots will be cleared. Your API key and watchlist will be preserved.
+      </p>
+
+      <div class="flex items-center gap-2.5 pt-2">
+        <button
+          id="cancel-reset-btn"
+          type="button"
+          class="flex-1 py-2.5 px-4 rounded-xl bg-[#070b14] hover:bg-slate-800 border hairline-border text-slate-200 font-semibold text-xs transition cursor-pointer"
+        >
+          Cancel
+        </button>
+        <button
+          id="confirm-reset-btn"
+          type="button"
+          class="flex-1 py-2.5 px-4 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-bold text-xs transition cursor-pointer"
+        >
+          Reset Account
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- TOAST NOTIFICATION STACK                                              -->
+  <!-- ===================================================================== -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION ENGINE (ES6+ MODULAR SINGLE-FILE ARCHITECTURE)            -->
+  <!-- ===================================================================== -->
+  <script>
+    (() => {
+      'use strict';
+
+      /* ===================================================================
+         1. SAFE CDN GUARDS & STORAGE CONFIGURATION
+         =================================================================== */
+      const hasChartLib = () => typeof window.Chart !== 'undefined';
+      const renderIcons = (root = document) => {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          try {
+            window.lucide.createIcons(root === document ? {} : { nodes: [root] });
+          } catch (e) {
+            console.warn('Icon render skipped:', e);
+          }
+        }
+      };
+
+      const STORAGE_KEYS = {
+        API_KEY: 'av_api_key',
+        ENGINE_STATE: 'apexpaper_engine_v2',
+        API_CACHE: 'av_api_cache_v2',
+        PORTFOLIO: 'apexpaper_portfolio_v2',
+      };
+
+      const INITIAL_CASH = 100000.00;
+      const CACHE_TTL_MS = 5 * 60 * 1000; // 5-minute TTL
+      const DEFAULT_WATCHLIST = ['AAPL', 'MSFT', 'NVDA', 'TSLA', 'AMZN', 'GOOGL', 'META', 'AMD'];
+
+      // Tailored stock profiles with realistic annualized volatility (sigma) & beta for GBM
+      const ASSET_UNIVERSE = {
+        AAPL:  { name: 'Apple Inc.', price: 229.85, open: 227.50, high: 230.90, low: 227.10, prevClose: 227.40, volume: 48210400, sigma: 0.22, beta: 1.15 },
+        MSFT:  { name: 'Microsoft Corporation', price: 428.50, open: 425.10, high: 430.20, low: 424.30, prevClose: 424.80, volume: 21450900, sigma: 0.21, beta: 1.05 },
+        NVDA:  { name: 'NVIDIA Corporation', price: 138.40, open: 135.20, high: 139.80, low: 134.90, prevClose: 134.75, volume: 245890100, sigma: 0.48, beta: 1.78 },
+        TSLA:  { name: 'Tesla, Inc.', price: 342.15, open: 346.00, high: 348.50, low: 339.20, prevClose: 345.80, volume: 78432100, sigma: 0.54, beta: 2.05 },
+        AMZN:  { name: 'Amazon.com, Inc.', price: 207.90, open: 205.40, high: 208.75, low: 204.95, prevClose: 205.10, volume: 36912000, sigma: 0.28, beta: 1.24 },
+        GOOGL: { name: 'Alphabet Inc.', price: 176.25, open: 175.00, high: 177.10, low: 174.60, prevClose: 174.90, volume: 24109800, sigma: 0.25, beta: 1.12 },
+        META:  { name: 'Meta Platforms, Inc.', price: 584.30, open: 579.80, high: 586.40, low: 578.20, prevClose: 580.15, volume: 14320500, sigma: 0.34, beta: 1.38 },
+        AMD:   { name: 'Advanced Micro Devices', price: 144.60, open: 146.20, high: 147.00, low: 143.50, prevClose: 146.10, volume: 42900300, sigma: 0.45, beta: 1.69 },
+        NFLX:  { name: 'Netflix, Inc.', price: 845.20, open: 838.00, high: 849.00, low: 836.50, prevClose: 837.40, volume: 4120900, sigma: 0.35, beta: 1.32 },
+        PLTR:  { name: 'Palantir Technologies', price: 64.80, open: 62.90, high: 65.40, low: 62.50, prevClose: 62.75, volume: 89412000, sigma: 0.58, beta: 2.15 },
+        COIN:  { name: 'Coinbase Global, Inc.', price: 298.40, open: 304.00, high: 307.20, low: 295.10, prevClose: 303.50, volume: 18740200, sigma: 0.65, beta: 2.45 },
+        SPY:   { name: 'SPDR S&P 500 ETF Trust', price: 596.40, open: 594.20, high: 597.30, low: 593.80, prevClose: 594.05, volume: 39821000, sigma: 0.14, beta: 1.00 },
+        QQQ:   { name: 'Invesco QQQ Trust', price: 508.75, open: 506.10, high: 509.90, low: 505.40, prevClose: 505.90, volume: 29450100, sigma: 0.19, beta: 1.18 },
+        JPM:   { name: 'JPMorgan Chase & Co.', price: 244.10, open: 242.80, high: 245.00, low: 242.10, prevClose: 242.50, volume: 8940100, sigma: 0.20, beta: 1.04 },
+        V:     { name: 'Visa Inc.', price: 311.65, open: 310.20, high: 312.40, low: 309.80, prevClose: 310.00, volume: 6430200, sigma: 0.18, beta: 0.96 },
+      };
+
+      /* ===================================================================
+         2. APPLICATION STATE
+         =================================================================== */
+      let state = {
+        apiKey: localStorage.getItem(STORAGE_KEYS.API_KEY) || '',
+        marketMode: 'SIMULATED', // 'LIVE' | 'SIMULATED'
+        simSpeed: 1,             // 0 (Paused) | 1 | 5 | 15 | 60
+        simClockMs: Date.UTC(2026, 10, 27, 14, 30, 0), // 09:30:00 EST opening bell
+        feedStatus: 'SIMULATED', // 'LIVE' | 'CACHED' | 'SIMULATED'
+        selectedSymbol: 'AAPL',
+        selectedTimeframe: 'LIVE', // 'LIVE' | '1D' | '1W' | '1M' | '3M'
+        orderSide: 'BUY',        // 'BUY' | 'SELL'
+        orderType: 'MARKET',     // 'MARKET' | 'LIMIT'
+        orderUnit: 'SHARES',     // 'SHARES' | 'DOLLARS'
+        activeDockTab: 'POSITIONS', // 'POSITIONS' | 'ORDERS' | 'HISTORY' | 'EQUITY'
+        quotes: {},
+        liveSeries: {},          // Per-symbol intraday live tick buffer { labels: [], prices: [] }
+        portfolio: null,
+      };
+
+      let priceChartInstance = null;
+      let portfolioChartInstance = null;
+      let simTimerId = null;
+      let clockTimerId = null;
+      let searchDebounceTimer = null;
+
+      /* ===================================================================
+         3. PRECISION & FORMATTING HELPERS
+         =================================================================== */
+      const roundShares = (n) => Math.round(n * 10000) / 10000;
+      const roundMoney = (n) => Math.round(n * 100) / 100;
+
+      const fmtCurrency = (num) => {
+        if (!Number.isFinite(num)) return '$0.00';
+        const sign = num < 0 ? '-' : '';
+        return sign + '$' + Math.abs(num).toLocaleString('en-US', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        });
+      };
+
+      const fmtSignedCurrency = (num) => {
+        if (!Number.isFinite(num) || Math.abs(num) < 0.005) return '$0.00';
+        const sign = num > 0 ? '+' : '-';
+        return sign + '$' + Math.abs(num).toLocaleString('en-US', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        });
+      };
+
+      const fmtPct = (num) => {
+        if (!Number.isFinite(num) || Math.abs(num) < 0.005) return '0.00%';
+        const sign = num > 0 ? '+' : '';
+        return `${sign}${num.toFixed(2)}%`;
+      };
+
+      const fmtShares = (num) => {
+        if (!Number.isFinite(num) || Math.abs(num) < 1e-6) return '0';
+        return Number.isInteger(num)
+          ? num.toLocaleString('en-US')
+          : num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+      };
+
+      const fmtCompactVolume = (vol) => {
+        if (!Number.isFinite(vol) || vol <= 0) return '—';
+        if (vol >= 1e9) return (vol / 1e9).toFixed(2) + 'B';
+        if (vol >= 1e6) return (vol / 1e6).toFixed(2) + 'M';
+        if (vol >= 1e3) return (vol / 1e3).toFixed(1) + 'K';
+        return vol.toString();
+      };
+
+      function formatSimClockEST(utcMs) {
+        // EST is UTC-5
+        const estDate = new Date(utcMs - 5 * 3600 * 1000);
+        const hh = String(estDate.getUTCHours()).padStart(2, '0');
+        const mm = String(estDate.getUTCMinutes()).padStart(2, '0');
+        const ss = String(estDate.getUTCSeconds()).padStart(2, '0');
+        return `${hh}:${mm}:${ss} EST`;
+      }
+
+      function showToast(title, message, type = 'success') {
+        const container = document.getElementById('toast-container');
+        if (!container) return;
+
+        const toast = document.createElement('div');
+        const styles = {
+          success: 'border-emerald-500/40 bg-[#0f1623] text-emerald-400',
+          error: 'border-rose-500/40 bg-[#0f1623] text-rose-400',
+          info: 'border-sky-500/40 bg-[#0f1623] text-sky-400',
+          warning: 'border-amber-500/40 bg-[#0f1623] text-amber-400',
+        };
+        const icons = {
+          success: 'check-circle-2',
+          error: 'x-circle',
+          info: 'info',
+          warning: 'alert-triangle',
+        };
+
+        toast.className = `pointer-events-auto border ${styles[type] || styles.info} rounded-xl p-3.5 shadow-2xl flex items-start gap-3 transition-all duration-300 translate-y-2 opacity-0`;
+        toast.innerHTML = `
+          <i data-lucide="${icons[type] || 'info'}" class="w-4 h-4 mt-0.5 shrink-0"></i>
+          <div class="flex-1 min-w-0">
+            <p class="text-xs font-bold text-white">${title}</p>
+            <p class="text-[11px] text-slate-300 mt-0.5 break-words">${message}</p>
+          </div>
+        `;
+        container.appendChild(toast);
+        renderIcons(toast);
+
+        requestAnimationFrame(() => toast.classList.remove('translate-y-2', 'opacity-0'));
+
+        setTimeout(() => {
+          toast.classList.add('opacity-0', 'translate-y-2');
+          setTimeout(() => toast.remove(), 280);
+        }, 4000);
+      }
+
+      /* ===================================================================
+         4. PORTFOLIO & ORDER EXECUTION ENGINE (MARKET + LIMIT ORDERS)
+         =================================================================== */
+      function createDefaultPortfolio() {
+        return {
+          cash: INITIAL_CASH,
+          holdings: {},      // { SYMBOL: { symbol, shares, avgCost } }
+          openOrders: [],    // [{ id, createdAt, side, symbol, shares, limitPrice, reservedCash }]
+          transactions: [],  // [{ id, timestamp, side, orderType, symbol, shares, price, total, realizedPnL }]
+          snapshots: [
+            { timestamp: Date.now() - 60000, totalValue: INITIAL_CASH },
+            { timestamp: Date.now(), totalValue: INITIAL_CASH },
+          ],
+          watchlist: [...DEFAULT_WATCHLIST],
+          selectedSymbol: 'AAPL',
+          selectedTimeframe: 'LIVE',
+        };
+      }
+
+      function loadPortfolio() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.PORTFOLIO);
+          if (!raw) return createDefaultPortfolio();
+          const parsed = JSON.parse(raw);
+          return {
+            ...createDefaultPortfolio(),
+            ...parsed,
+            holdings: parsed.holdings || {},
+            openOrders: Array.isArray(parsed.openOrders) ? parsed.openOrders : [],
+            transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
+            snapshots: Array.isArray(parsed.snapshots) && parsed.snapshots.length > 0
+              ? parsed.snapshots
+              : [{ timestamp: Date.now(), totalValue: parsed.cash ?? INITIAL_CASH }],
+            watchlist: Array.isArray(parsed.watchlist) ? parsed.watchlist : [...DEFAULT_WATCHLIST],
+          };
+        } catch (err) {
+          console.error('Portfolio load error:', err);
+          return createDefaultPortfolio();
+        }
+      }
+
+      function savePortfolio() {
+        try {
+          state.portfolio.selectedSymbol = state.selectedSymbol;
+          state.portfolio.selectedTimeframe = state.selectedTimeframe;
+          localStorage.setItem(STORAGE_KEYS.PORTFOLIO, JSON.stringify(state.portfolio));
+        } catch (err) {
+          console.error('Portfolio save error:', err);
+        }
+      }
+
+      function saveEngineState() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.ENGINE_STATE, JSON.stringify({
+            marketMode: state.marketMode,
+            simSpeed: state.simSpeed,
+            onboardingSeen: true,
+          }));
+        } catch (err) {
+          console.warn('Engine state save error:', err);
+        }
+      }
+
+      function getReservedCash() {
+        return roundMoney(
+          state.portfolio.openOrders
+            .filter((o) => o.side === 'BUY')
+            .reduce((sum, o) => sum + o.reservedCash, 0)
+        );
+      }
+
+      function getReservedShares(symbol) {
+        return roundShares(
+          state.portfolio.openOrders
+            .filter((o) => o.side === 'SELL' && o.symbol === symbol)
+            .reduce((sum, o) => sum + o.shares, 0)
+        );
+      }
+
+      function getAvailableBuyingPower() {
+        return Math.max(0, roundMoney(state.portfolio.cash - getReservedCash()));
+      }
+
+      function getAvailableSharesToSell(symbol) {
+        const h = state.portfolio.holdings[symbol];
+        if (!h) return 0;
+        return Math.max(0, roundShares(h.shares - getReservedShares(symbol)));
+      }
+
+      function calculatePortfolioMetrics() {
+        let equityValue = 0;
+        let totalCostBasis = 0;
+        let dayChangeDollar = 0;
+        let prevEquityValue = 0;
+
+        const holdingsList = Object.values(state.portfolio.holdings);
+        for (const h of holdingsList) {
+          const q = getOrSeedQuote(h.symbol);
+          const mktVal = h.shares * q.price;
+          const costVal = h.shares * h.avgCost;
+          equityValue += mktVal;
+          totalCostBasis += costVal;
+          dayChangeDollar += h.shares * q.change;
+          prevEquityValue += h.shares * q.prevClose;
+        }
+
+        const realizedPnL = state.portfolio.transactions.reduce(
+          (acc, tx) => acc + (typeof tx.realizedPnL === 'number' ? tx.realizedPnL : 0),
+          0
+        );
+
+        const netValue = roundMoney(state.portfolio.cash + equityValue);
+        const totalReturnDollar = roundMoney(netValue - INITIAL_CASH);
+        const totalReturnPct = (totalReturnDollar / INITIAL_CASH) * 100;
+        const unrealizedDollar = roundMoney(equityValue - totalCostBasis);
+        const unrealizedPct = totalCostBasis > 0 ? (unrealizedDollar / totalCostBasis) * 100 : 0;
+        const dayChangePct = prevEquityValue > 0 ? (dayChangeDollar / prevEquityValue) * 100 : 0;
+
+        return {
+          cash: state.portfolio.cash,
+          reservedCash: getReservedCash(),
+          buyingPower: getAvailableBuyingPower(),
+          equityValue: roundMoney(equityValue),
+          netValue,
+          totalReturnDollar,
+          totalReturnPct,
+          unrealizedDollar,
+          unrealizedPct,
+          realizedPnL: roundMoney(realizedPnL),
+          dayChangeDollar: roundMoney(dayChangeDollar),
+          dayChangePct,
+          positionCount: holdingsList.length,
+          openOrdersCount: state.portfolio.openOrders.length,
+        };
+      }
+
+      function recordEquitySnapshot(force = false) {
+        const metrics = calculatePortfolioMetrics();
+        const snaps = state.portfolio.snapshots;
+        const now = Date.now();
+        if (!force && snaps.length > 0 && now - snaps[snaps.length - 1].timestamp < 15000) {
+          snaps[snaps.length - 1].totalValue = metrics.netValue;
+        } else {
+          snaps.push({ timestamp: now, totalValue: metrics.netValue });
+          if (snaps.length > 150) snaps.shift();
+        }
+      }
+
+      /**
+       * Immediate Market Execution Engine
+       */
+      function fillOrderImmediate(side, symbol, rawShares, fillPrice, orderType = 'MARKET') {
+        const shares = roundShares(rawShares);
+        const total = roundMoney(shares * fillPrice);
+
+        if (shares <= 0 || fillPrice <= 0) {
+          return { ok: false, error: 'Order quantity must be greater than zero.' };
+        }
+
+        let realizedPnL = null;
+
+        if (side === 'BUY') {
+          const availCash = getAvailableBuyingPower();
+          if (total > availCash + 0.01) {
+            return { ok: false, error: `Insufficient buying power (${fmtCurrency(availCash)} available).` };
+          }
+          state.portfolio.cash = Math.max(0, roundMoney(state.portfolio.cash - total));
+
+          const existing = state.portfolio.holdings[symbol];
+          if (existing) {
+            const combinedShares = roundShares(existing.shares + shares);
+            const weightedAvg = ((existing.shares * existing.avgCost) + (shares * fillPrice)) / combinedShares;
+            state.portfolio.holdings[symbol] = {
+              symbol,
+              shares: combinedShares,
+              avgCost: weightedAvg,
+            };
+          } else {
+            state.portfolio.holdings[symbol] = {
+              symbol,
+              shares,
+              avgCost: fillPrice,
+            };
+          }
+        } else if (side === 'SELL') {
+          const existing = state.portfolio.holdings[symbol];
+          const availShares = getAvailableSharesToSell(symbol);
+          if (!existing || shares > availShares + 0.0001) {
+            return { ok: false, error: `Insufficient unreserved ${symbol} shares (${fmtShares(availShares)} available).` };
+          }
+
+          // Snap to full position if selling within rounding epsilon
+          const actualShares = Math.abs(shares - existing.shares) < 0.0001 ? existing.shares : shares;
+          const proceeds = roundMoney(actualShares * fillPrice);
+          realizedPnL = roundMoney((fillPrice - existing.avgCost) * actualShares);
+
+          state.portfolio.cash = roundMoney(state.portfolio.cash + proceeds);
+          const remaining = roundShares(existing.shares - actualShares);
+          if (remaining <= 0.0001) {
+            delete state.portfolio.holdings[symbol];
+          } else {
+            state.portfolio.holdings[symbol].shares = remaining;
+          }
+        }
+
+        state.portfolio.transactions.unshift({
+          id: 'ORD-' + Date.now() + '-' + Math.floor(Math.random() * 900 + 100),
+          timestamp: Date.now(),
+          side,
+          orderType,
+          symbol,
+          shares,
+          price: fillPrice,
+          total,
+          realizedPnL,
+        });
+
+        recordEquitySnapshot(true);
+        savePortfolio();
+        return { ok: true, shares, total, realizedPnL };
+      }
+
+      /**
+       * Place a Market or Limit Order
+       */
+      function submitOrder({ side, orderType, symbol, rawShares, limitPrice }) {
+        const q = getOrSeedQuote(symbol);
+        const shares = roundShares(rawShares);
+
+        if (shares <= 0) {
+          return { ok: false, error: 'Enter a valid order quantity greater than zero.' };
+        }
+
+        if (orderType === 'MARKET') {
+          const res = fillOrderImmediate(side, symbol, shares, q.price, 'MARKET');
+          return res.ok ? { ...res, queued: false, fillPrice: q.price } : res;
+        }
+
+        // LIMIT ORDER FLOW
+        const cleanLimit = roundMoney(limitPrice);
+        if (!Number.isFinite(cleanLimit) || cleanLimit <= 0) {
+          return { ok: false, error: 'Enter a valid positive limit price.' };
+        }
+
+        // If limit condition is already satisfied right now, fill immediately at current market price!
+        if ((side === 'BUY' && q.price <= cleanLimit) || (side === 'SELL' && q.price >= cleanLimit)) {
+          const res = fillOrderImmediate(side, symbol, shares, q.price, 'LIMIT');
+          return res.ok ? { ...res, queued: false, fillPrice: q.price } : res;
+        }
+
+        // Otherwise validate & queue in Open Orders
+        if (side === 'BUY') {
+          const requiredCash = roundMoney(shares * cleanLimit);
+          const availCash = getAvailableBuyingPower();
+          if (requiredCash > availCash + 0.01) {
+            return { ok: false, error: `Insufficient buying power to reserve ${fmtCurrency(requiredCash)}.` };
+          }
+          state.portfolio.openOrders.unshift({
+            id: 'LMT-' + Date.now() + '-' + Math.floor(Math.random() * 900 + 100),
+            createdAt: Date.now(),
+            side: 'BUY',
+            symbol,
+            shares,
+            limitPrice: cleanLimit,
+            reservedCash: requiredCash,
+          });
+        } else {
+          const availShares = getAvailableSharesToSell(symbol);
+          if (shares > availShares + 0.0001) {
+            return { ok: false, error: `Insufficient unreserved shares (${fmtShares(availShares)} available).` };
+          }
+          state.portfolio.openOrders.unshift({
+            id: 'LMT-' + Date.now() + '-' + Math.floor(Math.random() * 900 + 100),
+            createdAt: Date.now(),
+            side: 'SELL',
+            symbol,
+            shares,
+            limitPrice: cleanLimit,
+            reservedCash: 0,
+          });
+        }
+
+        savePortfolio();
+        return { ok: true, queued: true, shares, limitPrice: cleanLimit };
+      }
+
+      function cancelOpenOrder(orderId) {
+        const idx = state.portfolio.openOrders.findIndex((o) => o.id === orderId);
+        if (idx === -1) return;
+        const [removed] = state.portfolio.openOrders.splice(idx, 1);
+        savePortfolio();
+        showToast('Limit Order Cancelled', `Cancelled ${removed.side} ${fmtShares(removed.shares)} ${removed.symbol} @ ${fmtCurrency(removed.limitPrice)}`, 'info');
+        refreshAllUI();
+      }
+
+      /**
+       * Evaluate all queued Limit Orders against latest market prices
+       */
+      function evaluateOpenLimitOrders() {
+        if (state.portfolio.openOrders.length === 0) return false;
+
+        let anyFilled = false;
+        const remaining = [];
+
+        for (const ord of state.portfolio.openOrders) {
+          const q = getOrSeedQuote(ord.symbol);
+          const triggered =
+            (ord.side === 'BUY' && q.price <= ord.limitPrice) ||
+            (ord.side === 'SELL' && q.price >= ord.limitPrice);
+
+          if (triggered) {
+            // Execute at the favorable limit price or current price
+            const execPrice = ord.side === 'BUY' ? Math.min(ord.limitPrice, q.price) : Math.max(ord.limitPrice, q.price);
+            const total = roundMoney(ord.shares * execPrice);
+            let realizedPnL = null;
+
+            if (ord.side === 'BUY') {
+              state.portfolio.cash = Math.max(0, roundMoney(state.portfolio.cash - total));
+              const existing = state.portfolio.holdings[ord.symbol];
+              if (existing) {
+                const combined = roundShares(existing.shares + ord.shares);
+                const avg = ((existing.shares * existing.avgCost) + (ord.shares * execPrice)) / combined;
+                state.portfolio.holdings[ord.symbol] = { symbol: ord.symbol, shares: combined, avgCost: avg };
+              } else {
+                state.portfolio.holdings[ord.symbol] = { symbol: ord.symbol, shares: ord.shares, avgCost: execPrice };
+              }
+            } else {
+              const existing = state.portfolio.holdings[ord.symbol];
+              if (existing && existing.shares >= ord.shares - 0.0001) {
+                const actualShares = Math.abs(ord.shares - existing.shares) < 0.0001 ? existing.shares : ord.shares;
+                const proceeds = roundMoney(actualShares * execPrice);
+                realizedPnL = roundMoney((execPrice - existing.avgCost) * actualShares);
+                state.portfolio.cash = roundMoney(state.portfolio.cash + proceeds);
+                const remShares = roundShares(existing.shares - actualShares);
+                if (remShares <= 0.0001) {
+                  delete state.portfolio.holdings[ord.symbol];
+                } else {
+                  state.portfolio.holdings[ord.symbol].shares = remShares;
+                }
+              }
+            }
+
+            state.portfolio.transactions.unshift({
+              id: 'ORD-' + Date.now() + '-' + Math.floor(Math.random() * 900 + 100),
+              timestamp: Date.now(),
+              side: ord.side,
+              orderType: 'LIMIT',
+              symbol: ord.symbol,
+              shares: ord.shares,
+              price: execPrice,
+              total,
+              realizedPnL,
+            });
+
+            anyFilled = true;
+            showToast(
+              `Limit Order Filled — ${ord.side} ${ord.symbol}`,
+              `${fmtShares(ord.shares)} shares @ ${fmtCurrency(execPrice)} (${fmtCurrency(total)})`,
+              'success'
+            );
+          } else {
+            remaining.push(ord);
+          }
+        }
+
+        if (anyFilled) {
+          state.portfolio.openOrders = remaining;
+          recordEquitySnapshot(true);
+          savePortfolio();
+        }
+        return anyFilled;
+      }
+
+      /* ===================================================================
+         5. ALPHA VANTAGE API LAYER + 5-MINUTE LOCALSTORAGE CACHE
+         =================================================================== */
+      function getCacheStore() {
+        try {
+          return JSON.parse(localStorage.getItem(STORAGE_KEYS.API_CACHE) || '{}');
+        } catch {
+          return {};
+        }
+      }
+
+      function readApiCache(key, allowStale = false) {
+        const store = getCacheStore();
+        const entry = store[key];
+        if (!entry) return null;
+        const fresh = Date.now() - entry.timestamp < CACHE_TTL_MS;
+        return (fresh || allowStale) ? { data: entry.data, fresh } : null;
+      }
+
+      function writeApiCache(key, data) {
+        try {
+          const store = getCacheStore();
+          store[key] = { timestamp: Date.now(), data };
+          const keys = Object.keys(store);
+          if (keys.length > 50) {
+            keys.sort((a, b) => store[a].timestamp - store[b].timestamp);
+            delete store[keys[0]];
+          }
+          localStorage.setItem(STORAGE_KEYS.API_CACHE, JSON.stringify(store));
+        } catch (err) {
+          console.warn('Cache write skipped:', err);
+        }
+      }
+
+      function getOrSeedQuote(symbol) {
+        const sym = symbol.toUpperCase();
+        if (state.quotes[sym]) return state.quotes[sym];
+
+        const cached = readApiCache(`QUOTE_${sym}`, true);
+        if (cached && cached.data) {
+          state.quotes[sym] = { ...cached.data };
+          return state.quotes[sym];
+        }
+
+        const preset = ASSET_UNIVERSE[sym];
+        if (preset) {
+          const change = roundMoney(preset.price - preset.prevClose);
+          const changePercent = (change / preset.prevClose) * 100;
+          state.quotes[sym] = {
+            symbol: sym,
+            name: preset.name,
+            price: preset.price,
+            open: preset.open,
+            high: preset.high,
+            low: preset.low,
+            prevClose: preset.prevClose,
+            volume: preset.volume,
+            sigma: preset.sigma,
+            beta: preset.beta,
+            change,
+            changePercent,
+            source: 'SIMULATED',
+          };
+        } else {
+          // Deterministic profile for custom searched tickers
+          let h = 0;
+          for (let i = 0; i < sym.length; i++) h = sym.charCodeAt(i) + ((h << 5) - h);
+          const price = roundMoney(55 + (Math.abs(h) % 280) + ((Math.abs(h) % 95) / 100));
+          const prevClose = roundMoney(price * 0.993);
+          const change = roundMoney(price - prevClose);
+          state.quotes[sym] = {
+            symbol: sym,
+            name: `${sym} Holdings Corp.`,
+            price,
+            open: roundMoney(price * 0.996),
+            high: roundMoney(price * 1.012),
+            low: roundMoney(price * 0.989),
+            prevClose,
+            volume: 14200000 + (Math.abs(h) % 20000000),
+            sigma: 0.30,
+            beta: 1.25,
+            change,
+            changePercent: (change / prevClose) * 100,
+            source: 'SIMULATED',
+          };
+        }
+        return state.quotes[sym];
+      }
+
+      async function queryAlphaVantage(params, overrideKey = null) {
+        const key = overrideKey || state.apiKey;
+        if (!key) throw new Error('NO_API_KEY');
+
+        const url = new URL('https://www.alphavantage.co/query');
+        Object.entries({ ...params, apikey: key }).forEach(([k, v]) => url.searchParams.set(k, v));
+
+        const res = await fetch(url.toString());
+        if (!res.ok) throw new Error(`HTTP_${res.status}`);
+        const json = await res.json();
+
+        if (json.Note || json.Information) {
+          throw new Error('RATE_LIMIT: ' + (json.Note || json.Information));
+        }
+        if (json['Error Message']) {
+          throw new Error('API_ERROR: ' + json['Error Message']);
+        }
+        return json;
+      }
+
+      async function loadQuote(symbol, forceRefresh = false) {
+        const sym = symbol.toUpperCase();
+        const cacheKey = `QUOTE_${sym}`;
+
+        if (state.marketMode === 'SIMULATED' || !state.apiKey) {
+          const q = getOrSeedQuote(sym);
+          updateStatusBadge();
+          return q;
+        }
+
+        if (!forceRefresh) {
+          const cached = readApiCache(cacheKey, false);
+          if (cached && cached.data) {
+            state.quotes[sym] = { ...cached.data, source: 'CACHED' };
+            state.feedStatus = 'CACHED';
+            updateStatusBadge();
+            return state.quotes[sym];
+          }
+        }
+
+        try {
+          const json = await queryAlphaVantage({ function: 'GLOBAL_QUOTE', symbol: sym });
+          const gq = json['Global Quote'];
+          if (!gq || !gq['05. price']) throw new Error('EMPTY_QUOTE');
+
+          const existing = getOrSeedQuote(sym);
+          const price = parseFloat(gq['05. price']);
+          const open = parseFloat(gq['02. open']) || price;
+          const high = parseFloat(gq['03. high']) || price;
+          const low = parseFloat(gq['04. low']) || price;
+          const prevClose = parseFloat(gq['08. previous close']) || price;
+          const volume = parseInt(gq['06. volume'], 10) || existing.volume;
+          const change = parseFloat(gq['09. change']) || (price - prevClose);
+          const changePercent = parseFloat((gq['10. change percent'] || '0').replace('%', '')) ||
+            (prevClose > 0 ? (change / prevClose) * 100 : 0);
+
+          const quoteObj = {
+            ...existing,
+            symbol: sym,
+            price,
+            open,
+            high,
+            low,
+            prevClose,
+            volume,
+            change,
+            changePercent,
+            source: 'LIVE',
+          };
+
+          state.quotes[sym] = quoteObj;
+          writeApiCache(cacheKey, quoteObj);
+          state.feedStatus = 'LIVE';
+          updateStatusBadge();
+          return quoteObj;
+        } catch (err) {
+          console.warn(`Alpha Vantage fallback for ${sym}:`, err.message);
+          if (err.message.startsWith('RATE_LIMIT')) {
+            showToast(
+              'API Rate Limit Reached',
+              'Alpha Vantage quota reached. Switched to Simulated Market using last known prices.',
+              'warning'
+            );
+            setMarketMode('SIMULATED', state.simSpeed || 1);
+          }
+          const stale = readApiCache(cacheKey, true);
+          if (stale && stale.data) {
+            state.quotes[sym] = { ...stale.data, source: 'CACHED' };
+            state.feedStatus = 'CACHED';
+            updateStatusBadge();
+            return state.quotes[sym];
+          }
+          return getOrSeedQuote(sym);
+        }
+      }
+
+      function ensureLiveSeriesBuffer(symbol) {
+        const sym = symbol.toUpperCase();
+        if (state.liveSeries[sym] && state.liveSeries[sym].prices.length > 0) {
+          return state.liveSeries[sym];
+        }
+        // Seed 45 historical points ending at current price
+        const synth = generateSyntheticSeries(sym, 'LIVE');
+        state.liveSeries[sym] = {
+          labels: [...synth.labels],
+          prices: [...synth.prices],
+        };
+        return state.liveSeries[sym];
+      }
+
+      function generateSyntheticSeries(symbol, timeframe) {
+        const q = getOrSeedQuote(symbol);
+        const points = timeframe === 'LIVE' ? 45 : timeframe === '1D' ? 78 : timeframe === '1W' ? 35 : timeframe === '1M' ? 22 : 66;
+        const stepVol = (q.sigma || 0.25) * (timeframe === 'LIVE' ? 0.0045 : timeframe === '1D' ? 0.008 : timeframe === '1W' ? 0.025 : 0.045);
+
+        const prices = new Array(points);
+        prices[points - 1] = q.price;
+        let cursor = q.price;
+
+        let seed = symbol.split('').reduce((s, c) => s + c.charCodeAt(0), 0) + timeframe.charCodeAt(0);
+        const rand = () => {
+          seed = (seed * 9301 + 49297) % 233280;
+          return seed / 233280;
+        };
+
+        for (let i = points - 2; i >= 0; i--) {
+          const z = (rand() + rand() + rand() - 1.5) * 1.4;
+          cursor = Math.max(1, cursor / (1 + z * stepVol));
+          prices[i] = roundMoney(cursor);
+        }
+
+        if ((timeframe === '1D' || timeframe === 'LIVE') && q.open > 0) {
+          prices[0] = q.open;
+        }
+
+        const labels = [];
+        for (let i = 0; i < points; i++) {
+          const offset = points - 1 - i;
+          if (timeframe === 'LIVE') {
+            labels.push(formatSimClockEST(state.simClockMs - offset * 5000).replace(' EST', ''));
+          } else if (timeframe === '1D') {
+            labels.push(formatSimClockEST(state.simClockMs - offset * 5 * 60 * 1000).slice(0, 5));
+          } else {
+            const daysBack = timeframe === '1W' ? offset * 0.2 : offset;
+            const d = new Date(Date.now() - daysBack * 24 * 3600 * 1000);
+            labels.push(d.toLocaleDateString([], { month: 'short', day: 'numeric' }));
+          }
+        }
+
+        return { labels, prices };
+      }
+
+      async function loadSeriesForTimeframe(symbol, timeframe, forceRefresh = false) {
+        const sym = symbol.toUpperCase();
+        if (timeframe === 'LIVE') {
+          return ensureLiveSeriesBuffer(sym);
+        }
+
+        if (state.marketMode === 'SIMULATED' || !state.apiKey) {
+          return generateSyntheticSeries(sym, timeframe);
+        }
+
+        const isIntraday = timeframe === '1D';
+        const apiFunc = isIntraday ? 'TIME_SERIES_INTRADAY' : 'TIME_SERIES_DAILY';
+        const cacheKey = isIntraday ? `INTRADAY_${sym}` : `DAILY_${sym}`;
+
+        let rawSeries = null;
+        if (!forceRefresh) {
+          const cached = readApiCache(cacheKey, false);
+          if (cached && cached.data) rawSeries = cached.data;
+        }
+
+        if (!rawSeries) {
+          try {
+            const params = isIntraday
+              ? { function: 'TIME_SERIES_INTRADAY', symbol: sym, interval: '5min', outputsize: 'compact' }
+              : { function: 'TIME_SERIES_DAILY', symbol: sym, outputsize: 'compact' };
+            const json = await queryAlphaVantage(params);
+            const seriesKey = isIntraday ? 'Time Series (5min)' : 'Time Series (Daily)';
+            if (!json[seriesKey]) throw new Error('MISSING_SERIES');
+            rawSeries = json[seriesKey];
+            writeApiCache(cacheKey, rawSeries);
+          } catch {
+            const stale = readApiCache(cacheKey, true);
+            if (stale && stale.data) {
+              rawSeries = stale.data;
+            } else {
+              return generateSyntheticSeries(sym, timeframe);
+            }
+          }
+        }
+
+        const keys = Object.keys(rawSeries).sort((a, b) => new Date(a) - new Date(b));
+        const limit = timeframe === '1D' ? 78 : timeframe === '1W' ? 7 : timeframe === '1M' ? 22 : 66;
+        const sliced = keys.slice(-limit);
+
+        const labels = sliced.map((ts) => {
+          const d = new Date(ts.replace(' ', 'T'));
+          if (Number.isNaN(d.getTime())) return ts;
+          return isIntraday
+            ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            : d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+        });
+
+        const prices = sliced.map((ts) => parseFloat(rawSeries[ts]['4. close']));
+        return prices.length >= 2 ? { labels, prices } : generateSyntheticSeries(sym, timeframe);
+      }
+
+      async function searchSymbols(query) {
+        const q = query.trim().toUpperCase();
+        if (!q) return [];
+
+        const local = Object.entries(ASSET_UNIVERSE)
+          .filter(([sym, info]) => sym.includes(q) || info.name.toUpperCase().includes(q))
+          .map(([sym, info]) => ({ symbol: sym, name: info.name, region: 'US' }));
+
+        if (state.marketMode === 'SIMULATED' || !state.apiKey || q.length < 2) {
+          return local.slice(0, 8);
+        }
+
+        const cacheKey = `SEARCH_${q}`;
+        const cached = readApiCache(cacheKey, false);
+        if (cached && cached.data) return cached.data;
+
+        try {
+          const json = await queryAlphaVantage({ function: 'SYMBOL_SEARCH', keywords: q });
+          const matches = (json.bestMatches || []).slice(0, 8).map((m) => ({
+            symbol: m['1. symbol'],
+            name: m['2. name'],
+            region: m['4. region'] || 'US',
+          }));
+          if (matches.length > 0) {
+            writeApiCache(cacheKey, matches);
+            return matches;
+          }
+          return local.slice(0, 8);
+        } catch {
+          return local.slice(0, 8);
+        }
+      }
+
+      /* ===================================================================
+         6. GEOMETRIC BROWNIAN MOTION (GBM) SIMULATION & SPEED ENGINE
+         =================================================================== */
+      // Standard normal variate via Box-Muller transform
+      function gaussianRandom() {
+        let u = 0, v = 0;
+        while (u === 0) u = Math.random();
+        while (v === 0) v = Math.random();
+        return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+      }
+
+      function stepMarketSimulation(simSecondsElapsed) {
+        if (state.marketMode !== 'SIMULATED' || state.simSpeed === 0) return;
+
+        // Advance simulated market clock
+        state.simClockMs += simSecondsElapsed * 1000;
+        const clockEl = document.getElementById('sim-clock-text');
+        if (clockEl) clockEl.textContent = `SIM MARKET • ${formatSimClockEST(state.simClockMs)}`;
+
+        // Trading year has ~252 * 6.5 * 3600 = 5,896,800 trading seconds
+        const dt = simSecondsElapsed / 5896800;
+        const sqrtDt = Math.sqrt(dt);
+        const mu = 0.08; // 8% annualized drift
+
+        const tracked = new Set([
+          ...state.portfolio.watchlist,
+          ...Object.keys(state.portfolio.holdings),
+          ...state.portfolio.openOrders.map((o) => o.symbol),
+          state.selectedSymbol,
+        ]);
+
+        const tickDirections = {};
+
+        tracked.forEach((sym) => {
+          const q = getOrSeedQuote(sym);
+          const sigma = q.sigma || 0.28;
+          const z = gaussianRandom();
+          // GBM step with gentle visual scaling so 1x feels responsive
+          const scaledSqrtDt = sqrtDt * 2.4;
+          const factor = Math.exp((mu - 0.5 * sigma * sigma) * dt + sigma * scaledSqrtDt * z);
+          const oldPrice = q.price;
+          const newPrice = Math.max(1.0, roundMoney(oldPrice * factor));
+
+          if (newPrice !== oldPrice) {
+            tickDirections[sym] = newPrice > oldPrice ? 'up' : 'down';
+            q.price = newPrice;
+            q.high = Math.max(q.high, newPrice);
+            q.low = Math.min(q.low, newPrice);
+            q.change = roundMoney(newPrice - q.prevClose);
+            q.changePercent = q.prevClose > 0 ? (q.change / q.prevClose) * 100 : 0;
+            q.volume += Math.floor((Math.random() * 1800 + 250) * Math.max(1, state.simSpeed * 0.4));
+          }
+
+          // Append to live tick buffer
+          const buf = ensureLiveSeriesBuffer(sym);
+          buf.labels.push(formatSimClockEST(state.simClockMs).replace(' EST', ''));
+          buf.prices.push(q.price);
+          if (buf.labels.length > 75) {
+            buf.labels.shift();
+            buf.prices.shift();
+          }
+        });
+
+        // Evaluate queued limit orders at new prices
+        const limitFilled = evaluateOpenLimitOrders();
+
+        // Update active chart smoothly without flicker
+        if (priceChartInstance && (state.selectedTimeframe === 'LIVE' || state.selectedTimeframe === '1D')) {
+          const activeQ = getOrSeedQuote(state.selectedSymbol);
+          if (state.selectedTimeframe === 'LIVE') {
+            const buf = ensureLiveSeriesBuffer(state.selectedSymbol);
+            priceChartInstance.data.labels = buf.labels;
+            priceChartInstance.data.datasets[0].data = buf.prices;
+          } else {
+            const ds = priceChartInstance.data.datasets[0].data;
+            if (ds.length > 0) ds[ds.length - 1] = activeQ.price;
+          }
+          const pricesArr = priceChartInstance.data.datasets[0].data;
+          const isGain = pricesArr.length > 1 ? pricesArr[pricesArr.length - 1] >= pricesArr[0] : true;
+          updateChartStrokeAndGradient(isGain);
+          priceChartInstance.update('none');
+        }
+
+        recordEquitySnapshot(false);
+
+        // In-place reactive UI updates (zero DOM thrashing)
+        updateTickerTapeInPlace(tickDirections);
+        updateWatchlistInPlace(tickDirections);
+        renderActiveStockHeader(tickDirections[state.selectedSymbol] || null);
+        renderKPICards();
+        renderOrderSummary();
+
+        if (state.activeDockTab === 'POSITIONS') renderPositionsTable();
+        if (state.activeDockTab === 'ORDERS') renderOpenOrdersTable();
+        if (limitFilled && state.activeDockTab === 'HISTORY') renderHistoryTable();
+        if (state.activeDockTab === 'EQUITY') renderPortfolioChart();
+      }
+
+      function configureSimulationLoop() {
+        if (simTimerId) {
+          clearInterval(simTimerId);
+          simTimerId = null;
+        }
+
+        if (state.marketMode !== 'SIMULATED' || state.simSpeed === 0) {
+          return;
+        }
+
+        // Real-time interval & simulated seconds per tick based on speed
+        const scheduleMap = {
+          1:  { intervalMs: 1000, simSeconds: 1 },
+          5:  { intervalMs: 600,  simSeconds: 3 },
+          15: { intervalMs: 400,  simSeconds: 6 },
+          60: { intervalMs: 250,  simSeconds: 15 }, // 60 simulated seconds per 1 real second!
+        };
+
+        const cfg = scheduleMap[state.simSpeed] || scheduleMap[1];
+        simTimerId = setInterval(() => stepMarketSimulation(cfg.simSeconds), cfg.intervalMs);
+      }
+
+      function setMarketMode(mode, speedOverride = null) {
+        state.marketMode = mode;
+        if (speedOverride !== null) {
+          state.simSpeed = speedOverride;
+        } else if (mode === 'SIMULATED' && state.simSpeed === 0) {
+          state.simSpeed = 1;
+        }
+
+        const liveBtn = document.getElementById('mode-live-btn');
+        const simBtn = document.getElementById('mode-sim-btn');
+        const clockBadge = document.getElementById('sim-clock-badge');
+
+        if (mode === 'LIVE') {
+          if (!state.apiKey) {
+            state.marketMode = 'SIMULATED';
+            showToast('API Key Needed', 'Enter your Alpha Vantage API key to activate Live API mode.', 'warning');
+            openApiKeyModal();
+            return;
+          }
+          liveBtn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 cursor-pointer';
+          simBtn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 text-slate-400 hover:text-slate-200 cursor-pointer';
+          clockBadge.classList.add('hidden');
+          clockBadge.classList.remove('md:flex');
+          configureSimulationLoop();
+          updateSpeedButtonsUI();
+          updateStatusBadge();
+          selectSymbol(state.selectedSymbol, false);
+        } else {
+          simBtn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 bg-sky-500/15 text-sky-300 border border-sky-500/30 cursor-pointer';
+          liveBtn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 text-slate-400 hover:text-slate-200 cursor-pointer';
+          clockBadge.classList.remove('hidden');
+          clockBadge.classList.add('md:flex');
+          updateSpeedButtonsUI();
+          updateStatusBadge();
+          configureSimulationLoop();
+        }
+
+        saveEngineState();
+      }
+
+      function setSimulationSpeed(speed) {
+        state.simSpeed = speed;
+        // Clicking any speed button while in Live API mode automatically switches to Simulated Market mode at that speed
+        if (state.marketMode === 'LIVE') {
+          setMarketMode('SIMULATED', speed);
+          showToast('Simulated Market Active', speed === 0 ? 'Simulation paused.' : `Running GBM market simulation at ${speed}x speed.`, 'info');
+          return;
+        }
+        updateSpeedButtonsUI();
+        updateStatusBadge();
+        configureSimulationLoop();
+        saveEngineState();
+      }
+
+      function updateSpeedButtonsUI() {
+        document.querySelectorAll('.speed-btn').forEach((btn) => {
+          const sp = Number(btn.dataset.speed);
+          const isActive = state.marketMode === 'SIMULATED' && state.simSpeed === sp;
+          if (isActive) {
+            btn.className = sp === 0
+              ? 'speed-btn px-2 py-1.5 rounded-lg text-[11px] font-mono font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30 transition cursor-pointer flex items-center gap-1'
+              : 'speed-btn px-2 py-1.5 rounded-lg text-[11px] font-mono font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 transition cursor-pointer flex items-center gap-1';
+          } else {
+            btn.className = 'speed-btn px-2 py-1.5 rounded-lg text-[11px] font-mono font-semibold text-slate-400 hover:text-white transition cursor-pointer flex items-center gap-1';
+          }
+        });
+      }
+
+      function updateStatusBadge() {
+        const dot = document.getElementById('api-status-dot');
+        const text = document.getElementById('api-status-text');
+
+        if (state.marketMode === 'SIMULATED') {
+          if (state.simSpeed === 0) {
+            dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+            text.textContent = 'SIM PAUSED';
+            text.className = 'text-amber-400';
+          } else {
+            dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+            text.textContent = `SIMULATED ${state.simSpeed}x`;
+            text.className = 'text-emerald-400';
+          }
+        } else if (state.feedStatus === 'LIVE') {
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+          text.textContent = 'LIVE API';
+          text.className = 'text-emerald-400';
+        } else {
+          dot.className = 'w-2 h-2 rounded-full bg-sky-400';
+          text.textContent = 'CACHED';
+          text.className = 'text-sky-400';
+        }
+      }
+
+      /* ===================================================================
+         7. CHART.JS RENDERING (FLICKER-FREE & GUARDED)
+         =================================================================== */
+      function updateChartStrokeAndGradient(isGain) {
+        if (!priceChartInstance) return;
+        const stroke = isGain ? '#10b981' : '#f43f5e';
+        const ctx = priceChartInstance.ctx;
+        const grad = ctx.createLinearGradient(0, 0, 0, 300);
+        grad.addColorStop(0, isGain ? 'rgba(16, 185, 129, 0.26)' : 'rgba(244, 63, 94, 0.26)');
+        grad.addColorStop(1, 'rgba(15, 22, 35, 0)');
+
+        const ds = priceChartInstance.data.datasets[0];
+        ds.borderColor = stroke;
+        ds.backgroundColor = grad;
+        ds.pointHoverBackgroundColor = stroke;
+      }
+
+      function renderPriceChart(seriesData) {
+        if (!hasChartLib()) return;
+        const canvas = document.getElementById('price-chart-canvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+
+        const { labels, prices } = seriesData;
+        const isGain = prices.length > 1 ? prices[prices.length - 1] >= prices[0] : true;
+        const stroke = isGain ? '#10b981' : '#f43f5e';
+
+        const grad = ctx.createLinearGradient(0, 0, 0, 300);
+        grad.addColorStop(0, isGain ? 'rgba(16, 185, 129, 0.26)' : 'rgba(244, 63, 94, 0.26)');
+        grad.addColorStop(1, 'rgba(15, 22, 35, 0)');
+
+        if (priceChartInstance) {
+          priceChartInstance.destroy();
+          priceChartInstance = null;
+        }
+
+        priceChartInstance = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: [...labels],
+            datasets: [
+              {
+                label: state.selectedSymbol,
+                data: [...prices],
+                borderColor: stroke,
+                borderWidth: 2,
+                backgroundColor: grad,
+                fill: true,
+                tension: 0.22,
+                pointRadius: 0,
+                pointHoverRadius: 5,
+                pointHoverBackgroundColor: stroke,
+                pointHoverBorderColor: '#070b14',
+                pointHoverBorderWidth: 2,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: { duration: 220 },
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: '#070b14',
+                titleColor: '#94a3b8',
+                bodyColor: '#f8fafc',
+                borderColor: 'rgba(148, 163, 184, 0.2)',
+                borderWidth: 1,
+                padding: 10,
+                displayColors: false,
+                titleFont: { family: 'JetBrains Mono', size: 11 },
+                bodyFont: { family: 'JetBrains Mono', size: 13, weight: 'bold' },
+                callbacks: {
+                  label: (c) => `Price: ${fmtCurrency(c.parsed.y)}`,
+                },
+              },
+            },
+            scales: {
+              x: {
+                grid: { display: false },
+                border: { color: 'rgba(148, 163, 184, 0.12)' },
+                ticks: {
+                  color: '#64748b',
+                  maxTicksLimit: 7,
+                  font: { family: 'JetBrains Mono', size: 10 },
+                },
+              },
+              y: {
+                position: 'right',
+                grid: { color: 'rgba(148, 163, 184, 0.08)' },
+                border: { display: false },
+                ticks: {
+                  color: '#64748b',
+                  font: { family: 'JetBrains Mono', size: 10 },
+                  callback: (v) => '$' + Number(v).toFixed(2),
+                },
+              },
+            },
+          },
+        });
+      }
+
+      function renderPortfolioChart() {
+        if (!hasChartLib()) return;
+        const canvas = document.getElementById('portfolio-chart-canvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        const snaps = state.portfolio.snapshots;
+
+        const labels = snaps.map((s) =>
+          new Date(s.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+        );
+        const values = snaps.map((s) => s.totalValue);
+        const baseline = snaps.map(() => INITIAL_CASH);
+        const latest = values[values.length - 1] ?? INITIAL_CASH;
+        const isGain = latest >= INITIAL_CASH;
+        const stroke = isGain ? '#10b981' : '#f43f5e';
+
+        const grad = ctx.createLinearGradient(0, 0, 0, 230);
+        grad.addColorStop(0, isGain ? 'rgba(16, 185, 129, 0.24)' : 'rgba(244, 63, 94, 0.24)');
+        grad.addColorStop(1, 'rgba(15, 22, 35, 0)');
+
+        if (portfolioChartInstance) {
+          portfolioChartInstance.data.labels = labels;
+          portfolioChartInstance.data.datasets[0].data = values;
+          portfolioChartInstance.data.datasets[0].borderColor = stroke;
+          portfolioChartInstance.data.datasets[0].backgroundColor = grad;
+          portfolioChartInstance.data.datasets[1].data = baseline;
+          portfolioChartInstance.update('none');
+          return;
+        }
+
+        portfolioChartInstance = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels,
+            datasets: [
+              {
+                label: 'Net Portfolio Value',
+                data: values,
+                borderColor: stroke,
+                borderWidth: 2,
+                backgroundColor: grad,
+                fill: true,
+                tension: 0.25,
+                pointRadius: 0,
+                pointHoverRadius: 4,
+              },
+              {
+                label: '$100k Baseline',
+                data: baseline,
+                borderColor: 'rgba(148, 163, 184, 0.35)',
+                borderWidth: 1,
+                borderDash: [5, 5],
+                pointRadius: 0,
+                fill: false,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: '#070b14',
+                borderColor: 'rgba(148, 163, 184, 0.2)',
+                borderWidth: 1,
+                bodyFont: { family: 'JetBrains Mono', size: 12 },
+                callbacks: {
+                  label: (c) => `${c.dataset.label}: ${fmtCurrency(c.parsed.y)}`,
+                },
+              },
+            },
+            scales: {
+              x: {
+                grid: { display: false },
+                ticks: { color: '#64748b', maxTicksLimit: 8, font: { family: 'JetBrains Mono', size: 10 } },
+              },
+              y: {
+                position: 'right',
+                grid: { color: 'rgba(148, 163, 184, 0.08)' },
+                ticks: {
+                  color: '#64748b',
+                  font: { family: 'JetBrains Mono', size: 10 },
+                  callback: (v) => '$' + Number(v).toLocaleString(),
+                },
+              },
+            },
+          },
+        });
+      }
+
+      /* ===================================================================
+         8. REACTIVE UI RENDERERS (IN-PLACE TICK UPDATES)
+         =================================================================== */
+      function buildTickerTape() {
+        const container = document.getElementById('ticker-tape-container');
+        if (!container) return;
+
+        container.innerHTML = state.portfolio.watchlist
+          .map((sym) => {
+            const q = getOrSeedQuote(sym);
+            const isGain = q.change >= 0;
+            const isActive = sym === state.selectedSymbol;
+            return `
+              <button
+                type="button"
+                data-tape-symbol="${sym}"
+                class="tape-item shrink-0 flex items-center gap-2 px-2.5 py-1 rounded-lg border text-xs font-mono tabular-nums transition cursor-pointer ${
+                  isActive
+                    ? 'bg-sky-500/15 border-sky-500/40 text-white'
+                    : 'bg-[#0f1623] border-slate-800/80 hover:border-slate-700 text-slate-200'
+                }"
+              >
+                <span class="font-bold text-white">${sym}</span>
+                <span data-tape-price="${sym}" class="px-1 rounded">${fmtCurrency(q.price)}</span>
+                <span data-tape-pct="${sym}" class="${isGain ? 'text-emerald-400' : 'text-rose-400'} font-semibold">${fmtPct(q.changePercent)}</span>
+              </button>
+            `;
+          })
+          .join('');
+      }
+
+      function updateTickerTapeInPlace(directions = {}) {
+        state.portfolio.watchlist.forEach((sym) => {
+          const q = getOrSeedQuote(sym);
+          const priceEl = document.querySelector(`[data-tape-price="${sym}"]`);
+          const pctEl = document.querySelector(`[data-tape-pct="${sym}"]`);
+          if (!priceEl || !pctEl) return;
+
+          priceEl.textContent = fmtCurrency(q.price);
+          pctEl.textContent = fmtPct(q.changePercent);
+          pctEl.className = `${q.change >= 0 ? 'text-emerald-400' : 'text-rose-400'} font-semibold`;
+
+          const dir = directions[sym];
+          if (dir) {
+            priceEl.classList.remove('flash-up', 'flash-down');
+            void priceEl.offsetWidth;
+            priceEl.classList.add(dir === 'up' ? 'flash-up' : 'flash-down');
+          }
+        });
+      }
+
+      function buildWatchlistTable() {
+        const tbody = document.getElementById('watchlist-tbody');
+        const list = state.portfolio.watchlist;
+        document.getElementById('watchlist-count-badge').textContent = list.length;
+
+        if (list.length === 0) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="5" class="py-8 px-6 text-center text-xs text-slate-400">
+                Your watchlist is empty. Search for any symbol above and pin it here.
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        tbody.innerHTML = list
+          .map((sym) => {
+            const q = getOrSeedQuote(sym);
+            const isSelected = sym === state.selectedSymbol;
+            const isGain = q.change >= 0;
+            return `
+              <tr
+                data-watch-row="${sym}"
+                class="cursor-pointer transition ${isSelected ? 'bg-sky-500/10' : 'hover:bg-[#151f30]'}"
+              >
+                <td class="py-3 px-4 sm:px-6">
+                  <div class="flex items-center gap-2.5">
+                    <span class="w-1 h-6 rounded-full ${isSelected ? 'bg-sky-400' : 'bg-transparent'}"></span>
+                    <div>
+                      <div class="font-bold text-white">${sym}</div>
+                      <div class="text-[11px] text-slate-400 truncate max-w-[140px] sm:max-w-[220px]">${q.name}</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="py-3 px-3 text-right font-mono tabular-nums text-xs text-slate-400 hidden sm:table-cell">
+                  ${(q.beta || 1.15).toFixed(2)}
+                </td>
+                <td class="py-3 px-4 text-right font-mono tabular-nums font-semibold text-white">
+                  <span data-watch-price="${sym}" class="px-1.5 py-0.5 rounded">${fmtCurrency(q.price)}</span>
+                </td>
+                <td class="py-3 px-4 text-right">
+                  <span data-watch-pct="${sym}" class="inline-block font-mono tabular-nums text-xs font-semibold px-2 py-0.5 rounded-lg ${
+                    isGain ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400'
+                  }">
+                    ${fmtPct(q.changePercent)}
+                  </span>
+                </td>
+                <td class="py-3 px-4 sm:px-6 text-right">
+                  <button
+                    type="button"
+                    data-remove-watch="${sym}"
+                    title="Remove ${sym}"
+                    class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
+                  >
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  </button>
+                </td>
+              </tr>
+            `;
+          })
+          .join('');
+
+        renderIcons(tbody);
+      }
+
+      function updateWatchlistInPlace(directions = {}) {
+        state.portfolio.watchlist.forEach((sym) => {
+          const q = getOrSeedQuote(sym);
+          const priceEl = document.querySelector(`[data-watch-price="${sym}"]`);
+          const pctEl = document.querySelector(`[data-watch-pct="${sym}"]`);
+          if (!priceEl || !pctEl) return;
+
+          priceEl.textContent = fmtCurrency(q.price);
+          pctEl.textContent = fmtPct(q.changePercent);
+          pctEl.className = `inline-block font-mono tabular-nums text-xs font-semibold px-2 py-0.5 rounded-lg ${
+            q.change >= 0 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400'
+          }`;
+
+          const dir = directions[sym];
+          if (dir) {
+            priceEl.classList.remove('flash-up', 'flash-down');
+            void priceEl.offsetWidth;
+            priceEl.classList.add(dir === 'up' ? 'flash-up' : 'flash-down');
+          }
+        });
+      }
+
+      function renderKPICards() {
+        const m = calculatePortfolioMetrics();
+
+        // Card 1: Net Account Value
+        document.getElementById('kpi-net-value').textContent = fmtCurrency(m.netValue);
+        const investedPct = m.netValue > 0 ? (m.equityValue / m.netValue) * 100 : 0;
+        document.getElementById('kpi-equity-share-pill').textContent = `${investedPct.toFixed(1)}% Invested`;
+        document.getElementById('kpi-sub-cash').textContent = fmtCurrency(m.cash);
+        document.getElementById('kpi-sub-equity').textContent = fmtCurrency(m.equityValue);
+
+        // Card 2: Available Buying Power
+        document.getElementById('kpi-buying-power').textContent = fmtCurrency(m.buyingPower);
+        document.getElementById('kpi-open-orders-badge').textContent = `${m.openOrdersCount} Open Order${m.openOrdersCount === 1 ? '' : 's'}`;
+        document.getElementById('kpi-reserved-cash').textContent = fmtCurrency(m.reservedCash);
+
+        // Card 3: Total Return
+        const retDollarEl = document.getElementById('kpi-total-return-dollar');
+        const retPctEl = document.getElementById('kpi-total-return-pct');
+        retDollarEl.textContent = fmtSignedCurrency(m.totalReturnDollar);
+        retDollarEl.className = `text-2xl font-bold font-mono tabular-nums ${
+          m.totalReturnDollar > 0 ? 'text-emerald-400' : m.totalReturnDollar < 0 ? 'text-rose-400' : 'text-slate-100'
+        }`;
+        retPctEl.textContent = fmtPct(m.totalReturnPct);
+        retPctEl.className = `text-xs font-mono tabular-nums font-semibold px-2 py-0.5 rounded-lg ${
+          m.totalReturnDollar > 0
+            ? 'bg-emerald-500/15 text-emerald-400'
+            : m.totalReturnDollar < 0
+            ? 'bg-rose-500/15 text-rose-400'
+            : 'bg-slate-800 text-slate-300'
+        }`;
+        const dayEl = document.getElementById('kpi-day-change');
+        dayEl.textContent = `${fmtSignedCurrency(m.dayChangeDollar)} (${fmtPct(m.dayChangePct)})`;
+        dayEl.className = `font-medium ${
+          m.dayChangeDollar > 0 ? 'text-emerald-400' : m.dayChangeDollar < 0 ? 'text-rose-400' : 'text-slate-200'
+        }`;
+
+        // Card 4: Unrealized / Realized P&L
+        const unDollarEl = document.getElementById('kpi-unrealized-dollar');
+        const unPctEl = document.getElementById('kpi-unrealized-pct');
+        unDollarEl.textContent = fmtSignedCurrency(m.unrealizedDollar);
+        unDollarEl.className = `text-2xl font-bold font-mono tabular-nums ${
+          m.unrealizedDollar > 0 ? 'text-emerald-400' : m.unrealizedDollar < 0 ? 'text-rose-400' : 'text-slate-100'
+        }`;
+        unPctEl.textContent = fmtPct(m.unrealizedPct);
+        unPctEl.className = `text-xs font-mono tabular-nums font-semibold px-2 py-0.5 rounded-lg ${
+          m.unrealizedDollar > 0
+            ? 'bg-emerald-500/15 text-emerald-400'
+            : m.unrealizedDollar < 0
+            ? 'bg-rose-500/15 text-rose-400'
+            : 'bg-slate-800 text-slate-300'
+        }`;
+        const realEl = document.getElementById('kpi-realized-dollar');
+        realEl.textContent = fmtSignedCurrency(m.realizedPnL);
+        realEl.className = `font-medium ${
+          m.realizedPnL > 0 ? 'text-emerald-400' : m.realizedPnL < 0 ? 'text-rose-400' : 'text-slate-200'
+        }`;
+      }
+
+      function renderActiveStockHeader(flashDir = null) {
+        const q = getOrSeedQuote(state.selectedSymbol);
+        document.getElementById('chart-symbol').textContent = q.symbol;
+        document.getElementById('chart-company-name').textContent = q.name;
+        document.getElementById('chart-beta-badge').textContent = `β ${(q.beta || 1.15).toFixed(2)}`;
+
+        const priceEl = document.getElementById('chart-current-price');
+        priceEl.textContent = fmtCurrency(q.price);
+        if (flashDir) {
+          priceEl.classList.remove('flash-up', 'flash-down');
+          void priceEl.offsetWidth;
+          priceEl.classList.add(flashDir === 'up' ? 'flash-up' : 'flash-down');
+        }
+
+        const changeEl = document.getElementById('chart-price-change');
+        const isPos = q.change >= 0;
+        changeEl.textContent = `${fmtSignedCurrency(q.change)} (${fmtPct(q.changePercent)})`;
+        changeEl.className = `text-sm font-mono tabular-nums font-semibold ${isPos ? 'text-emerald-400' : 'text-rose-400'}`;
+
+        document.getElementById('chart-feed-caption').textContent =
+          state.marketMode === 'SIMULATED'
+            ? `• GBM Simulated Stream (${state.simSpeed === 0 ? 'Paused' : state.simSpeed + 'x'})`
+            : q.source === 'LIVE'
+            ? '• Alpha Vantage Live Feed'
+            : '• Cached Alpha Vantage Feed (5m TTL)';
+
+        // Day Range Bar
+        document.getElementById('range-low-label').textContent = fmtCurrency(q.low);
+        document.getElementById('range-high-label').textContent = fmtCurrency(q.high);
+        const span = q.high - q.low;
+        const pctInRange = span > 0 ? Math.min(100, Math.max(4, ((q.price - q.low) / span) * 100)) : 50;
+        document.getElementById('day-range-fill').style.width = `${pctInRange.toFixed(1)}%`;
+
+        // Key Stats
+        document.getElementById('stat-open').textContent = fmtCurrency(q.open);
+        document.getElementById('stat-prev-close').textContent = fmtCurrency(q.prevClose);
+        document.getElementById('stat-volume').textContent = fmtCompactVolume(q.volume);
+        document.getElementById('stat-volatility').textContent = `${((q.sigma || 0.25) * 100).toFixed(1)}%`;
+
+        // Watchlist Star State
+        const inWatch = state.portfolio.watchlist.includes(q.symbol);
+        const star = document.getElementById('watchlist-star-icon');
+        const starLabel = document.getElementById('watchlist-btn-text');
+        if (star) {
+          if (inWatch) {
+            star.classList.add('fill-amber-400', 'text-amber-400');
+            star.classList.remove('text-slate-400');
+            if (starLabel) starLabel.textContent = 'Watching';
+          } else {
+            star.classList.remove('fill-amber-400', 'text-amber-400');
+            star.classList.add('text-slate-400');
+            if (starLabel) starLabel.textContent = 'Watch';
+          }
+        }
+
+        // Order Ticket Live Price
+        document.getElementById('ticket-symbol-badge').textContent = q.symbol;
+        document.getElementById('ticket-live-price').textContent = fmtCurrency(q.price);
+      }
+
+      function renderOrderSummary() {
+        const q = getOrSeedQuote(state.selectedSymbol);
+        const holding = state.portfolio.holdings[state.selectedSymbol];
+        const ownedShares = holding ? holding.shares : 0;
+        const availShares = getAvailableSharesToSell(state.selectedSymbol);
+        const availCash = getAvailableBuyingPower();
+
+        const availLabel = document.getElementById('ticket-available-label');
+        availLabel.textContent = state.orderSide === 'BUY'
+          ? `Avail: ${fmtCurrency(availCash)}`
+          : `Avail: ${fmtShares(availShares)} sh`;
+
+        document.getElementById('ticket-owned-summary').textContent =
+          `${fmtShares(ownedShares)} sh (${fmtCurrency(ownedShares * q.price)})`;
+
+        // Determine effective reference price (Market vs Limit)
+        const limitInputVal = parseFloat(document.getElementById('limit-price-input').value);
+        const refPrice = state.orderType === 'LIMIT' && Number.isFinite(limitInputVal) && limitInputVal > 0
+          ? limitInputVal
+          : q.price;
+
+        document.getElementById('summary-price-label').textContent =
+          state.orderType === 'LIMIT' ? 'Limit Target Price' : 'Market Price';
+        document.getElementById('summary-exec-price').textContent = fmtCurrency(refPrice);
+
+        const rawAmount = parseFloat(document.getElementById('order-amount-input').value);
+        let estShares = 0;
+        let estTotal = 0;
+
+        if (Number.isFinite(rawAmount) && rawAmount > 0 && refPrice > 0) {
+          if (state.orderUnit === 'SHARES') {
+            estShares = roundShares(rawAmount);
+            estTotal = roundMoney(estShares * refPrice);
+          } else {
+            estTotal = roundMoney(rawAmount);
+            estShares = roundShares(rawAmount / refPrice);
+          }
+        }
+
+        document.getElementById('summary-est-shares').textContent = fmtShares(estShares);
+        document.getElementById('summary-est-total').textContent = fmtCurrency(estTotal);
+
+        const actionVerb = state.orderSide === 'BUY' ? 'Buy' : 'Sell';
+        const typeSuffix = state.orderType === 'LIMIT' ? '(Limit)' : '(Market)';
+        document.getElementById('submit-order-label').textContent = `${actionVerb} ${state.selectedSymbol} ${typeSuffix}`;
+
+        // Real-time Validation Guard
+        const valBox = document.getElementById('order-validation-msg');
+        const valText = document.getElementById('order-validation-text');
+        const submitBtn = document.getElementById('submit-order-btn');
+
+        let error = '';
+        if (state.orderType === 'LIMIT' && document.getElementById('limit-price-input').value !== '' && (!Number.isFinite(limitInputVal) || limitInputVal <= 0)) {
+          error = 'Limit price must be greater than $0.00.';
+        } else if (Number.isFinite(rawAmount) && rawAmount > 0) {
+          if (state.orderSide === 'BUY' && estTotal > availCash + 0.01) {
+            error = `Exceeds available buying power (${fmtCurrency(availCash)}).`;
+          } else if (state.orderSide === 'SELL' && estShares > availShares + 0.0001) {
+            error = `Exceeds available unreserved shares (${fmtShares(availShares)} sh).`;
+          }
+        }
+
+        if (error) {
+          valText.textContent = error;
+          valBox.classList.remove('hidden');
+          submitBtn.disabled = true;
+          submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
+        } else {
+          valBox.classList.add('hidden');
+          submitBtn.disabled = false;
+          submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+        }
+      }
+
+      function renderPositionsTable() {
+        const tbody = document.getElementById('positions-tbody');
+        const holdings = Object.values(state.portfolio.holdings);
+        document.getElementById('badge-positions-count').textContent = holdings.length;
+
+        if (holdings.length === 0) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="8" class="py-10 px-6 text-center text-xs text-slate-400">
+                No open positions yet. Use the Order Ticket to execute a Market or Limit buy order.
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        const metrics = calculatePortfolioMetrics();
+
+        tbody.innerHTML = holdings
+          .map((h) => {
+            const q = getOrSeedQuote(h.symbol);
+            const mktVal = h.shares * q.price;
+            const costBasis = h.shares * h.avgCost;
+            const unrealDollar = mktVal - costBasis;
+            const unrealPct = costBasis > 0 ? (unrealDollar / costBasis) * 100 : 0;
+            const isGain = unrealDollar >= 0;
+            const weightPct = metrics.netValue > 0 ? Math.min(100, (mktVal / metrics.netValue) * 100) : 0;
+
+            return `
+              <tr class="hover:bg-[#151f30] transition">
+                <td class="py-3.5 px-4 sm:px-6 font-bold text-white">
+                  <button type="button" data-pos-select="${h.symbol}" class="hover:text-sky-400 transition cursor-pointer">
+                    ${h.symbol}
+                  </button>
+                </td>
+                <td class="py-3.5 px-3 text-right font-mono tabular-nums text-slate-200">${fmtShares(h.shares)}</td>
+                <td class="py-3.5 px-3 text-right font-mono tabular-nums text-slate-300">${fmtCurrency(h.avgCost)}</td>
+                <td class="py-3.5 px-3 text-right font-mono tabular-nums font-semibold text-white">${fmtCurrency(q.price)}</td>
+                <td class="py-3.5 px-3 text-right font-mono tabular-nums font-semibold text-white">${fmtCurrency(mktVal)}</td>
+                <td class="py-3.5 px-3 text-right font-mono tabular-nums font-semibold ${isGain ? 'text-emerald-400' : 'text-rose-400'}">
+                  ${fmtSignedCurrency(unrealDollar)} <span class="text-xs">(${fmtPct(unrealPct)})</span>
+                </td>
+                <td class="py-3.5 px-3 hidden md:table-cell">
+                  <div class="flex items-center gap-2">
+                    <div class="w-16 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                      <div class="h-full bg-sky-400 rounded-full" style="width: ${weightPct.toFixed(1)}%"></div>
+                    </div>
+                    <span class="font-mono tabular-nums text-xs text-slate-400">${weightPct.toFixed(1)}%</span>
+                  </div>
+                </td>
+                <td class="py-3.5 px-4 sm:px-6 text-right">
+                  <div class="inline-flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      data-pos-trade="${h.symbol}"
+                      class="px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 text-xs font-semibold transition cursor-pointer"
+                    >
+                      Trade
+                    </button>
+                    <button
+                      type="button"
+                      data-pos-close="${h.symbol}"
+                      title="Close entire ${h.symbol} position at market price"
+                      class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-semibold transition cursor-pointer"
+                    >
+                      Close
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          })
+          .join('');
+      }
+
+      function renderOpenOrdersTable() {
+        const tbody = document.getElementById('orders-tbody');
+        const orders = state.portfolio.openOrders;
+        document.getElementById('badge-orders-count').textContent = orders.length;
+
+        if (orders.length === 0) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="8" class="py-10 px-6 text-center text-xs text-slate-400">
+                No pending limit orders. Switch Order Type to <strong>Limit</strong> in the Order Ticket to queue target price executions.
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        tbody.innerHTML = orders
+          .map((ord) => {
+            const q = getOrSeedQuote(ord.symbol);
+            const isBuy = ord.side === 'BUY';
+            const distPct = q.price > 0 ? ((ord.limitPrice - q.price) / q.price) * 100 : 0;
+            const timeStr = new Date(ord.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+            return `
+              <tr class="hover:bg-[#151f30] transition">
+                <td class="py-3 px-4 sm:px-6 font-mono text-xs text-slate-400">${timeStr}</td>
+                <td class="py-3 px-3">
+                  <span class="text-[11px] font-bold px-2 py-0.5 rounded ${isBuy ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400'}">
+                    ${ord.side} LMT
+                  </span>
+                </td>
+                <td class="py-3 px-3 font-bold text-white">${ord.symbol}</td>
+                <td class="py-3 px-3 text-right font-mono tabular-nums text-slate-200">${fmtShares(ord.shares)}</td>
+                <td class="py-3 px-3 text-right font-mono tabular-nums font-semibold text-sky-300">${fmtCurrency(ord.limitPrice)}</td>
+                <td class="py-3 px-3 text-right font-mono tabular-nums text-slate-200">${fmtCurrency(q.price)}</td>
+                <td class="py-3 px-3 text-right font-mono tabular-nums text-xs text-slate-400">${fmtPct(distPct)}</td>
+                <td class="py-3 px-4 sm:px-6 text-right">
+                  <button
+                    type="button"
+                    data-cancel-order="${ord.id}"
+                    class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-semibold transition cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </td>
+              </tr>
+            `;
+          })
+          .join('');
+      }
+
+      function renderHistoryTable() {
+        const tbody = document.getElementById('history-tbody');
+        const txs = state.portfolio.transactions;
+        document.getElementById('badge-history-count').textContent = txs.length;
+
+        if (txs.length === 0) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="8" class="py-10 px-6 text-center text-xs text-slate-400">
+                No executed trades yet. All filled Market and Limit orders are recorded here.
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        tbody.innerHTML = txs
+          .map((tx) => {
+            const isBuy = tx.side === 'BUY';
+            const dt = new Date(tx.timestamp);
+            const tsStr = dt.toLocaleDateString([], { month: 'short', day: 'numeric' }) +
+              ' ' + dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+            let pnlMarkup = '<span class="text-slate-500">—</span>';
+            if (typeof tx.realizedPnL === 'number') {
+              const pos = tx.realizedPnL >= 0;
+              pnlMarkup = `<span class="${pos ? 'text-emerald-400' : 'text-rose-400'} font-semibold">${fmtSignedCurrency(tx.realizedPnL)}</span>`;
+            }
+
+            return `
+              <tr class="hover:bg-[#151f30] transition">
+                <td class="py-3 px-4 sm:px-6 font-mono text-xs text-slate-400 whitespace-nowrap">${tsStr}</td>
+                <td class="py-3 px-3">
+                  <span class="text-[11px] font-bold px-2 py-0.5 rounded ${isBuy ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400'}">
+                    ${tx.side}
+                  </span>
+                </td>
+                <td class="py-3 px-3 font-mono text-xs text-slate-400">${tx.orderType || 'MARKET'}</td>
+                <td class="py-3 px-3 font-bold text-white">${tx.symbol}</td>
+                <td class="py-3 px-3 text-right font-mono tabular-nums text-slate-200">${fmtShares(tx.shares)}</td>
+                <td class="py-3 px-3 text-right font-mono tabular-nums text-slate-300">${fmtCurrency(tx.price)}</td>
+                <td class="py-3 px-3 text-right font-mono tabular-nums font-semibold text-white">${fmtCurrency(tx.total)}</td>
+                <td class="py-3 px-4 sm:px-6 text-right font-mono tabular-nums">${pnlMarkup}</td>
+              </tr>
+            `;
+          })
+          .join('');
+      }
+
+      function refreshAllUI() {
+        buildTickerTape();
+        buildWatchlistTable();
+        renderKPICards();
+        renderActiveStockHeader();
+        renderOrderSummary();
+        renderPositionsTable();
+        renderOpenOrdersTable();
+        renderHistoryTable();
+        if (state.activeDockTab === 'EQUITY') renderPortfolioChart();
+      }
+
+      /* ===================================================================
+         9. INTERACTION & NAVIGATION CONTROLLERS
+         =================================================================== */
+      async function selectSymbol(symbol, forceRefresh = false) {
+        const sym = symbol.toUpperCase().trim();
+        if (!sym) return;
+        state.selectedSymbol = sym;
+        savePortfolio();
+
+        buildTickerTape();
+        buildWatchlistTable();
+        renderActiveStockHeader();
+        renderOrderSummary();
+
+        // Sync limit price placeholder to current price
+        const q = getOrSeedQuote(sym);
+        document.getElementById('limit-price-input').placeholder = q.price.toFixed(2);
+
+        const overlay = document.getElementById('chart-loading-overlay');
+        overlay.classList.remove('hidden');
+
+        try {
+          await loadQuote(sym, forceRefresh);
+          const series = await loadSeriesForTimeframe(sym, state.selectedTimeframe, forceRefresh);
+          renderActiveStockHeader();
+          renderPriceChart(series);
+          renderKPICards();
+          buildWatchlistTable();
+          buildTickerTape();
+          renderOrderSummary();
+        } finally {
+          overlay.classList.add('hidden');
+        }
+      }
+
+      async function selectTimeframe(tf) {
+        state.selectedTimeframe = tf;
+        savePortfolio();
+
+        document.querySelectorAll('.tf-btn').forEach((btn) => {
+          const active = btn.dataset.tf === tf;
+          if (active) {
+            btn.className = 'tf-btn px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold transition bg-sky-500/20 text-sky-300 border border-sky-500/30 cursor-pointer flex items-center gap-1';
+          } else {
+            btn.className = 'tf-btn px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold transition text-slate-400 hover:text-white cursor-pointer flex items-center gap-1';
+          }
+        });
+
+        const overlay = document.getElementById('chart-loading-overlay');
+        overlay.classList.remove('hidden');
+        try {
+          const series = await loadSeriesForTimeframe(state.selectedSymbol, tf, false);
+          renderPriceChart(series);
+        } finally {
+          overlay.classList.add('hidden');
+        }
+      }
+
+      function setOrderSide(side) {
+        state.orderSide = side;
+        const buyBtn = document.getElementById('tab-buy-btn');
+        const sellBtn = document.getElementById('tab-sell-btn');
+        const submitBtn = document.getElementById('submit-order-btn');
+
+        if (side === 'BUY') {
+          buyBtn.className = 'py-2 rounded-lg text-xs sm:text-sm font-bold transition bg-emerald-500 text-slate-950 shadow-sm cursor-pointer';
+          sellBtn.className = 'py-2 rounded-lg text-xs sm:text-sm font-bold transition text-slate-400 hover:text-white cursor-pointer';
+          submitBtn.className = 'w-full py-3 px-4 rounded-xl font-bold text-sm bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition shadow-lg shadow-emerald-500/15 cursor-pointer flex items-center justify-center gap-2';
+        } else {
+          sellBtn.className = 'py-2 rounded-lg text-xs sm:text-sm font-bold transition bg-rose-500 text-white shadow-sm cursor-pointer';
+          buyBtn.className = 'py-2 rounded-lg text-xs sm:text-sm font-bold transition text-slate-400 hover:text-white cursor-pointer';
+          submitBtn.className = 'w-full py-3 px-4 rounded-xl font-bold text-sm bg-rose-500 hover:bg-rose-400 text-white transition shadow-lg shadow-rose-500/15 cursor-pointer flex items-center justify-center gap-2';
+        }
+
+        updateLimitHint();
+        renderOrderSummary();
+      }
+
+      function setOrderType(type) {
+        state.orderType = type;
+        const mktBtn = document.getElementById('type-market-btn');
+        const lmtBtn = document.getElementById('type-limit-btn');
+        const limitGroup = document.getElementById('limit-price-group');
+
+        if (type === 'MARKET') {
+          mktBtn.className = 'py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-white transition cursor-pointer';
+          lmtBtn.className = 'py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer';
+          limitGroup.classList.add('hidden');
+        } else {
+          lmtBtn.className = 'py-1.5 rounded-lg text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/30 transition cursor-pointer';
+          mktBtn.className = 'py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer';
+          limitGroup.classList.remove('hidden');
+
+          const q = getOrSeedQuote(state.selectedSymbol);
+          const lmtInput = document.getElementById('limit-price-input');
+          if (!lmtInput.value) {
+            const suggested = state.orderSide === 'BUY' ? roundMoney(q.price * 0.995) : roundMoney(q.price * 1.005);
+            lmtInput.value = suggested.toFixed(2);
+          }
+          updateLimitHint();
+        }
+        renderOrderSummary();
+      }
+
+      function updateLimitHint() {
+        const hint = document.getElementById('limit-hint-text');
+        if (!hint) return;
+        hint.textContent = state.orderSide === 'BUY'
+          ? 'Queues order & executes automatically when price drops to or below target.'
+          : 'Queues order & executes automatically when price rises to or above target.';
+      }
+
+      function setOrderUnit(unit) {
+        state.orderUnit = unit;
+        const sharesBtn = document.getElementById('unit-shares-btn');
+        const dollarsBtn = document.getElementById('unit-dollars-btn');
+        const label = document.getElementById('order-input-label');
+        const prefix = document.getElementById('order-input-prefix');
+        const input = document.getElementById('order-amount-input');
+
+        if (unit === 'SHARES') {
+          sharesBtn.className = 'py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-white transition cursor-pointer';
+          dollarsBtn.className = 'py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer';
+          label.textContent = 'Share Quantity';
+          prefix.classList.add('hidden');
+          input.classList.remove('pl-7');
+          input.placeholder = '0';
+        } else {
+          dollarsBtn.className = 'py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-white transition cursor-pointer';
+          sharesBtn.className = 'py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer';
+          label.textContent = 'Dollar Amount (USD)';
+          prefix.classList.remove('hidden');
+          input.classList.add('pl-7');
+          input.placeholder = '0.00';
+        }
+
+        input.value = '';
+        renderOrderSummary();
+      }
+
+      function setDockTab(tab) {
+        state.activeDockTab = tab;
+        const map = {
+          POSITIONS: { btn: 'dock-tab-positions', panel: 'panel-positions' },
+          ORDERS:    { btn: 'dock-tab-orders',    panel: 'panel-orders' },
+          HISTORY:   { btn: 'dock-tab-history',   panel: 'panel-history' },
+          EQUITY:    { btn: 'dock-tab-equity',    panel: 'panel-equity' },
+        };
+
+        Object.entries(map).forEach(([key, ids]) => {
+          const b = document.getElementById(ids.btn);
+          const p = document.getElementById(ids.panel);
+          if (key === tab) {
+            b.className = 'dock-tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 text-white transition cursor-pointer flex items-center gap-2';
+            p.classList.remove('hidden');
+          } else {
+            b.className = 'dock-tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition cursor-pointer flex items-center gap-2';
+            p.classList.add('hidden');
+          }
+        });
+
+        if (tab === 'POSITIONS') renderPositionsTable();
+        if (tab === 'ORDERS') renderOpenOrdersTable();
+        if (tab === 'HISTORY') renderHistoryTable();
+        if (tab === 'EQUITY') renderPortfolioChart();
+      }
+
+      function exportLedgerCSV() {
+        const txs = state.portfolio.transactions;
+        if (txs.length === 0) {
+          showToast('Nothing to Export', 'Execute at least one trade before exporting your ledger.', 'info');
+          return;
+        }
+
+        const headers = ['Order ID', 'Timestamp (ISO)', 'Side', 'Type', 'Symbol', 'Shares', 'Fill Price', 'Total Value', 'Realized PnL'];
+        const rows = txs.map((tx) => [
+          tx.id,
+          new Date(tx.timestamp).toISOString(),
+          tx.side,
+          tx.orderType || 'MARKET',
+          tx.symbol,
+          tx.shares,
+          tx.price.toFixed(4),
+          tx.total.toFixed(2),
+          typeof tx.realizedPnL === 'number' ? tx.realizedPnL.toFixed(2) : '',
+        ]);
+
+        const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `apexpaper-pro-ledger-${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+
+        showToast('Ledger Exported', `Exported ${txs.length} executed order(s) to CSV.`, 'success');
+      }
+
+      /* ===================================================================
+         10. MODAL CONTROLS
+         =================================================================== */
+      function openApiKeyModal() {
+        const modal = document.getElementById('api-key-modal');
+        const input = document.getElementById('api-key-input');
+        const clearWrap = document.getElementById('clear-key-wrapper');
+        const feedback = document.getElementById('api-test-feedback');
+
+        input.value = state.apiKey || '';
+        feedback.classList.add('hidden');
+        clearWrap.classList.toggle('hidden', !state.apiKey);
+        modal.classList.remove('hidden');
+      }
+
+      function closeApiKeyModal() {
+        saveEngineState();
+        document.getElementById('api-key-modal').classList.add('hidden');
+      }
+
+      /* ===================================================================
+         11. EVENT BINDINGS
+         =================================================================== */
+      function bindEvents() {
+        // Search Input & Autocomplete
+        const searchInput = document.getElementById('ticker-search-input');
+        const searchDropdown = document.getElementById('search-dropdown');
+        const clearSearchBtn = document.getElementById('clear-search-btn');
+
+        searchInput.addEventListener('input', (e) => {
+          const val = e.target.value;
+          clearSearchBtn.classList.toggle('hidden', !val);
+          clearTimeout(searchDebounceTimer);
+
+          if (!val.trim()) {
+            searchDropdown.classList.add('hidden');
+            return;
+          }
+
+          searchDebounceTimer = setTimeout(async () => {
+            const matches = await searchSymbols(val);
+            if (matches.length === 0) {
+              const rawSym = val.trim().toUpperCase().replace(/[^A-Z0-9.]/g, '');
+              searchDropdown.innerHTML = rawSym
+                ? `<button type="button" data-pick-sym="${rawSym}" class="w-full text-left px-4 py-3 hover:bg-[#151f30] flex items-center justify-between text-xs cursor-pointer">
+                     <span>Load custom ticker <strong class="text-sky-400 font-mono">${rawSym}</strong></span>
+                     <span class="text-slate-500">Select</span>
+                   </button>`
+                : `<div class="px-4 py-3 text-xs text-slate-400">No matching tickers found.</div>`;
+            } else {
+              searchDropdown.innerHTML = matches
+                .map((m) => {
+                  const watched = state.portfolio.watchlist.includes(m.symbol);
+                  return `
+                    <div class="flex items-center justify-between px-4 py-2.5 hover:bg-[#151f30] border-b hairline-border last:border-none">
+                      <button type="button" data-pick-sym="${m.symbol}" class="flex-1 text-left cursor-pointer pr-2">
+                        <div class="flex items-center gap-2">
+                          <span class="font-bold font-mono text-sm text-white">${m.symbol}</span>
+                          <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">${m.region}</span>
+                        </div>
+                        <p class="text-xs text-slate-400 truncate max-w-[230px]">${m.name}</p>
+                      </button>
+                      <button
+                        type="button"
+                        data-add-watch="${m.symbol}"
+                        class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
+                          watched
+                            ? 'border-amber-500/30 bg-amber-500/10 text-amber-300'
+                            : 'border-slate-700 bg-[#070b14] text-slate-300 hover:border-sky-400/50 hover:text-sky-300'
+                        }"
+                      >
+                        ${watched ? 'Watching' : '+ Watch'}
+                      </button>
+                    </div>
+                  `;
+                })
+                .join('');
+            }
+            searchDropdown.classList.remove('hidden');
+          }, 240);
+        });
+
+        clearSearchBtn.addEventListener('click', () => {
+          searchInput.value = '';
+          clearSearchBtn.classList.add('hidden');
+          searchDropdown.classList.add('hidden');
+          searchInput.focus();
+        });
+
+        searchDropdown.addEventListener('click', (e) => {
+          const pick = e.target.closest('[data-pick-sym]');
+          if (pick) {
+            const sym = pick.dataset.pickSym;
+            searchInput.value = '';
+            clearSearchBtn.classList.add('hidden');
+            searchDropdown.classList.add('hidden');
+            selectSymbol(sym);
+            return;
+          }
+          const addW = e.target.closest('[data-add-watch]');
+          if (addW) {
+            const sym = addW.dataset.addWatch;
+            if (!state.portfolio.watchlist.includes(sym)) {
+              state.portfolio.watchlist.push(sym);
+              savePortfolio();
+              buildTickerTape();
+              buildWatchlistTable();
+              addW.textContent = 'Watching';
+              showToast('Watchlist Updated', `Added ${sym} to your watchlist.`, 'success');
+            }
+          }
+        });
+
+        document.addEventListener('click', (e) => {
+          if (!e.target.closest('#ticker-search-input') && !e.target.closest('#search-dropdown')) {
+            searchDropdown.classList.add('hidden');
+          }
+        });
+
+        // Top Header Mode & Speed Controls
+        document.getElementById('mode-live-btn').addEventListener('click', () => setMarketMode('LIVE'));
+        document.getElementById('mode-sim-btn').addEventListener('click', () => setMarketMode('SIMULATED'));
+
+        document.querySelectorAll('.speed-btn').forEach((btn) => {
+          btn.addEventListener('click', () => setSimulationSpeed(Number(btn.dataset.speed)));
+        });
+
+        // Ticker Tape Click
+        document.getElementById('ticker-tape-container').addEventListener('click', (e) => {
+          const item = e.target.closest('[data-tape-symbol]');
+          if (item) selectSymbol(item.dataset.tapeSymbol);
+        });
+
+        // Settings & API Key Modal
+        document.getElementById('open-settings-modal-btn').addEventListener('click', openApiKeyModal);
+        document.getElementById('close-api-modal-btn').addEventListener('click', closeApiKeyModal);
+
+        document.getElementById('test-api-key-btn').addEventListener('click', async () => {
+          const keyVal = document.getElementById('api-key-input').value.trim();
+          const feedback = document.getElementById('api-test-feedback');
+          if (!keyVal) {
+            feedback.textContent = 'Please enter an API key first.';
+            feedback.className = 'text-xs font-mono px-3 py-2 rounded-xl border border-rose-500/40 bg-rose-500/10 text-rose-300';
+            feedback.classList.remove('hidden');
+            return;
+          }
+
+          feedback.textContent = 'Testing connection to Alpha Vantage...';
+          feedback.className = 'text-xs font-mono px-3 py-2 rounded-xl border border-sky-500/40 bg-sky-500/10 text-sky-300';
+          feedback.classList.remove('hidden');
+
+          try {
+            const json = await queryAlphaVantage({ function: 'GLOBAL_QUOTE', symbol: 'IBM' }, keyVal);
+            const gq = json['Global Quote'];
+            if (gq && gq['05. price']) {
+              feedback.textContent = `✓ Verified! Live quote received (IBM: $${parseFloat(gq['05. price']).toFixed(2)})`;
+              feedback.className = 'text-xs font-mono px-3 py-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-300';
+            } else {
+              throw new Error('Unexpected response format.');
+            }
+          } catch (err) {
+            feedback.textContent = `⚠ ${err.message}`;
+            feedback.className = 'text-xs font-mono px-3 py-2 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-300';
+          }
+        });
+
+        document.getElementById('save-api-key-btn').addEventListener('click', () => {
+          const keyVal = document.getElementById('api-key-input').value.trim();
+          if (!keyVal) {
+            showToast('Missing Key', 'Paste your Alpha Vantage API key or click Continue in Simulated Mode.', 'error');
+            return;
+          }
+          state.apiKey = keyVal;
+          localStorage.setItem(STORAGE_KEYS.API_KEY, keyVal);
+          closeApiKeyModal();
+          setMarketMode('LIVE');
+          showToast('Live API Connected', 'Alpha Vantage key saved with 5-minute smart caching.', 'success');
+        });
+
+        document.getElementById('use-demo-mode-btn').addEventListener('click', () => {
+          closeApiKeyModal();
+          setMarketMode('SIMULATED', state.simSpeed || 1);
+          showToast('Simulated Mode Ready', 'Use the speed bar (1x–60x) to accelerate simulated market ticks.', 'info');
+        });
+
+        document.getElementById('clear-api-key-btn').addEventListener('click', () => {
+          state.apiKey = '';
+          localStorage.removeItem(STORAGE_KEYS.API_KEY);
+          document.getElementById('api-key-input').value = '';
+          document.getElementById('clear-key-wrapper').classList.add('hidden');
+          setMarketMode('SIMULATED', state.simSpeed || 1);
+          showToast('API Key Cleared', 'Removed saved key and switched to Simulated Mode.', 'info');
+        });
+
+        // Reset Account Modal
+        document.getElementById('open-reset-modal-btn').addEventListener('click', () => {
+          document.getElementById('reset-confirm-modal').classList.remove('hidden');
+        });
+        document.getElementById('cancel-reset-btn').addEventListener('click', () => {
+          document.getElementById('reset-confirm-modal').classList.add('hidden');
+        });
+        document.getElementById('confirm-reset-btn').addEventListener('click', () => {
+          const preservedWatchlist = [...state.portfolio.watchlist];
+          state.portfolio = createDefaultPortfolio();
+          state.portfolio.watchlist = preservedWatchlist;
+          savePortfolio();
+          document.getElementById('reset-confirm-modal').classList.add('hidden');
+          document.getElementById('order-amount-input').value = '';
+          refreshAllUI();
+          showToast('Account Reset Complete', 'Virtual portfolio restored to $100,000.00.', 'success');
+        });
+
+        // Chart Controls
+        document.querySelectorAll('.tf-btn').forEach((btn) => {
+          btn.addEventListener('click', () => selectTimeframe(btn.dataset.tf));
+        });
+
+        document.getElementById('force-sync-btn').addEventListener('click', async () => {
+          const icon = document.getElementById('sync-spin-icon');
+          icon.classList.add('animate-spin');
+          await selectSymbol(state.selectedSymbol, true);
+          icon.classList.remove('animate-spin');
+          showToast('Market Data Synced', `Refreshed ${state.selectedSymbol} market feed.`, 'info');
+        });
+
+        document.getElementById('toggle-watchlist-btn').addEventListener('click', () => {
+          const sym = state.selectedSymbol;
+          const idx = state.portfolio.watchlist.indexOf(sym);
+          if (idx >= 0) {
+            state.portfolio.watchlist.splice(idx, 1);
+            showToast('Removed from Watchlist', `${sym} removed.`, 'info');
+          } else {
+            state.portfolio.watchlist.push(sym);
+            showToast('Pinned to Watchlist', `${sym} added.`, 'success');
+          }
+          savePortfolio();
+          buildTickerTape();
+          buildWatchlistTable();
+          renderActiveStockHeader();
+        });
+
+        // Watchlist Table Interactions
+        document.getElementById('watchlist-tbody').addEventListener('click', (e) => {
+          const remBtn = e.target.closest('[data-remove-watch]');
+          if (remBtn) {
+            e.stopPropagation();
+            const sym = remBtn.dataset.removeWatch;
+            state.portfolio.watchlist = state.portfolio.watchlist.filter((s) => s !== sym);
+            savePortfolio();
+            buildTickerTape();
+            buildWatchlistTable();
+            renderActiveStockHeader();
+            showToast('Removed', `${sym} removed from watchlist.`, 'info');
+            return;
+          }
+          const row = e.target.closest('[data-watch-row]');
+          if (row) selectSymbol(row.dataset.watchRow);
+        });
+
+        // Order Ticket Controls
+        document.getElementById('tab-buy-btn').addEventListener('click', () => setOrderSide('BUY'));
+        document.getElementById('tab-sell-btn').addEventListener('click', () => setOrderSide('SELL'));
+        document.getElementById('type-market-btn').addEventListener('click', () => setOrderType('MARKET'));
+        document.getElementById('type-limit-btn').addEventListener('click', () => setOrderType('LIMIT'));
+        document.getElementById('unit-shares-btn').addEventListener('click', () => setOrderUnit('SHARES'));
+        document.getElementById('unit-dollars-btn').addEventListener('click', () => setOrderUnit('DOLLARS'));
+
+        document.getElementById('order-amount-input').addEventListener('input', renderOrderSummary);
+        document.getElementById('limit-price-input').addEventListener('input', renderOrderSummary);
+
+        document.querySelectorAll('.limit-offset-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const offset = parseFloat(btn.dataset.limitOffset);
+            const q = getOrSeedQuote(state.selectedSymbol);
+            const target = roundMoney(q.price * (1 + offset));
+            document.getElementById('limit-price-input').value = target.toFixed(2);
+            renderOrderSummary();
+          });
+        });
+
+        document.querySelectorAll('.quick-pct-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const pct = parseFloat(btn.dataset.pct);
+            const q = getOrSeedQuote(state.selectedSymbol);
+            const limitVal = parseFloat(document.getElementById('limit-price-input').value);
+            const refPrice = state.orderType === 'LIMIT' && Number.isFinite(limitVal) && limitVal > 0 ? limitVal : q.price;
+            const input = document.getElementById('order-amount-input');
+
+            if (state.orderSide === 'BUY') {
+              const availCash = getAvailableBuyingPower();
+              const targetCash = availCash * pct;
+              if (state.orderUnit === 'DOLLARS') {
+                input.value = (Math.floor(targetCash * 100) / 100).toFixed(2);
+              } else {
+                const maxShares = Math.floor((targetCash / refPrice) * 10000) / 10000;
+                input.value = maxShares > 0 ? maxShares : '';
+              }
+            } else {
+              const availShares = getAvailableSharesToSell(state.selectedSymbol);
+              const targetShares = availShares * pct;
+              if (state.orderUnit === 'SHARES') {
+                input.value = pct === 1 ? availShares : Math.floor(targetShares * 10000) / 10000;
+              } else {
+                const targetUsd = targetShares * refPrice;
+                input.value = targetUsd > 0 ? (Math.floor(targetUsd * 100) / 100).toFixed(2) : '';
+              }
+            }
+            renderOrderSummary();
+          });
+        });
+
+        // Submit Trade Order Form
+        document.getElementById('trade-order-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const q = getOrSeedQuote(state.selectedSymbol);
+          const rawAmount = parseFloat(document.getElementById('order-amount-input').value);
+          const limitPrice = parseFloat(document.getElementById('limit-price-input').value);
+
+          if (!Number.isFinite(rawAmount) || rawAmount <= 0) {
+            showToast('Invalid Order', 'Enter a share quantity or dollar amount greater than zero.', 'error');
+            return;
+          }
+
+          const refPrice = state.orderType === 'LIMIT' ? limitPrice : q.price;
+          if (state.orderType === 'LIMIT' && (!Number.isFinite(limitPrice) || limitPrice <= 0)) {
+            showToast('Invalid Limit Price', 'Enter a valid target limit price.', 'error');
+            return;
+          }
+
+          const rawShares = state.orderUnit === 'SHARES' ? rawAmount : rawAmount / refPrice;
+          const result = submitOrder({
+            side: state.orderSide,
+            orderType: state.orderType,
+            symbol: state.selectedSymbol,
+            rawShares,
+            limitPrice,
+          });
+
+          if (!result.ok) {
+            showToast('Order Rejected', result.error, 'error');
+            return;
+          }
+
+          document.getElementById('order-amount-input').value = '';
+          refreshAllUI();
+
+          if (result.queued) {
+            showToast(
+              `Limit Order Queued — ${state.orderSide} ${state.selectedSymbol}`,
+              `${fmtShares(result.shares)} shares @ target ${fmtCurrency(result.limitPrice)}`,
+              'info'
+            );
+            setDockTab('ORDERS');
+          } else {
+            const verb = state.orderSide === 'BUY' ? 'Bought' : 'Sold';
+            showToast(
+              `Order Filled — ${verb} ${state.selectedSymbol}`,
+              `${fmtShares(result.shares)} shares @ ${fmtCurrency(result.fillPrice)} (${fmtCurrency(result.total)})`,
+              'success'
+            );
+          }
+        });
+
+        // Bottom Dock Tabs & Actions
+        document.getElementById('dock-tab-positions').addEventListener('click', () => setDockTab('POSITIONS'));
+        document.getElementById('dock-tab-orders').addEventListener('click', () => setDockTab('ORDERS'));
+        document.getElementById('dock-tab-history').addEventListener('click', () => setDockTab('HISTORY'));
+        document.getElementById('dock-tab-equity').addEventListener('click', () => setDockTab('EQUITY'));
+        document.getElementById('export-csv-btn').addEventListener('click', exportLedgerCSV);
+
+        document.getElementById('positions-tbody').addEventListener('click', (e) => {
+          const sel = e.target.closest('[data-pos-select]');
+          if (sel) {
+            selectSymbol(sel.dataset.posSelect);
+            return;
+          }
+          const tradeBtn = e.target.closest('[data-pos-trade]');
+          if (tradeBtn) {
+            selectSymbol(tradeBtn.dataset.posTrade);
+            document.getElementById('trade-order-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return;
+          }
+          const closeBtn = e.target.closest('[data-pos-close]');
+          if (closeBtn) {
+            const sym = closeBtn.dataset.posClose;
+            const availShares = getAvailableSharesToSell(sym);
+            if (availShares <= 0) {
+              showToast('Shares Reserved', `All ${sym} shares are currently reserved in open Sell Limit orders.`, 'warning');
+              return;
+            }
+            const q = getOrSeedQuote(sym);
+            const res = fillOrderImmediate('SELL', sym, availShares, q.price, 'MARKET');
+            if (res.ok) {
+              refreshAllUI();
+              showToast(
+                `Position Closed — ${sym}`,
+                `Sold ${fmtShares(res.shares)} shares @ ${fmtCurrency(q.price)} (${fmtSignedCurrency(res.realizedPnL)} P&L)`,
+                'success'
+              );
+            }
+          }
+        });
+
+        document.getElementById('orders-tbody').addEventListener('click', (e) => {
+          const cancelBtn = e.target.closest('[data-cancel-order]');
+          if (cancelBtn) cancelOpenOrder(cancelBtn.dataset.cancelOrder);
+        });
+      }
+
+      /* ===================================================================
+         12. APPLICATION BOOTSTRAP
+         =================================================================== */
+      async function init() {
+        renderIcons();
+
+        state.portfolio = loadPortfolio();
+        state.selectedSymbol = state.portfolio.selectedSymbol || 'AAPL';
+        state.selectedTimeframe = state.portfolio.selectedTimeframe || 'LIVE';
+
+        // Restore persisted engine mode & speed
+        let onboardingSeen = false;
+        try {
+          const savedEngine = JSON.parse(localStorage.getItem(STORAGE_KEYS.ENGINE_STATE) || 'null');
+          if (savedEngine) {
+            onboardingSeen = Boolean(savedEngine.onboardingSeen);
+            if (savedEngine.marketMode === 'LIVE' && state.apiKey) {
+              state.marketMode = 'LIVE';
+            } else {
+              state.marketMode = 'SIMULATED';
+            }
+            if (typeof savedEngine.simSpeed === 'number') {
+              state.simSpeed = savedEngine.simSpeed;
+            }
+          }
+        } catch {
+          // Use defaults
+        }
+
+        // Sync timeframe buttons UI
+        document.querySelectorAll('.tf-btn').forEach((btn) => {
+          const active = btn.dataset.tf === state.selectedTimeframe;
+          btn.className = active
+            ? 'tf-btn px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold transition bg-sky-500/20 text-sky-300 border border-sky-500/30 cursor-pointer flex items-center gap-1'
+            : 'tf-btn px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold transition text-slate-400 hover:text-white cursor-pointer flex items-center gap-1';
+        });
+
+        bindEvents();
+        refreshAllUI();
+
+        // Set initial market mode & start simulation loop
+        setMarketMode(state.marketMode, state.simSpeed);
+
+        // Load initial chart & quote
+        await selectSymbol(state.selectedSymbol, false);
+
+        // Show onboarding modal on first launch if no API key is configured
+        if (!state.apiKey && !onboardingSeen) {
+          openApiKeyModal();
+        }
+      }
+
+      window.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
+</body>
+</html>
